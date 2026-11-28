@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Tic Tac Toe</title>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden}
+:root{--ink:#3b3b41;--red:#c8372d;--paper:#f4efe3}
+body{font-family:"Segoe Print","Bradley Hand","Chalkboard SE","Comic Sans MS","Marker Felt",cursive;color:var(--ink);
+ background:
+  url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' seed='4'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .3  0 0 0 0 .2  0 0 0 .13 0'/></filter><rect width='220' height='220' filter='url(%23n)'/></svg>"),
+  repeating-linear-gradient(0deg,transparent 0 31px,rgba(90,130,190,.16) 31px 32px),
+  radial-gradient(ellipse at 50% 40%,#faf6ea,#ece3cd 80%,#d9cdb0);
+ display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+ padding:calc(14px + env(safe-area-inset-top,0px)) 14px calc(16px + env(safe-area-inset-bottom,0px))}
+body:before{content:"";position:fixed;left:44px;top:0;bottom:0;width:2px;background:rgba(200,60,60,.28);pointer-events:none}
+header{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{font-size:clamp(22px,7vw,32px);letter-spacing:.5px;transform:rotate(-1.5deg);text-shadow:1px 1px 0 rgba(0,0,0,.12)}
+h1 u{text-decoration-color:var(--red);text-decoration-thickness:2px;text-underline-offset:4px}
+#mute{width:42px;height:42px;border-radius:50%;border:2px solid var(--ink);background:rgba(255,255,255,.5);font-size:20px;color:var(--ink);cursor:pointer;
+ border-radius:46% 54% 50% 50%/55% 45% 55% 45%}
+#mute:active{transform:scale(.92)}
+.score{width:100%;display:flex;justify-content:space-around;align-items:flex-start;font-size:clamp(13px,3.8vw,16px);margin-top:6px}
+.score div{text-align:center;min-width:80px}
+.score b{display:block;font-size:clamp(26px,8vw,36px);line-height:1.1}
+.pips{display:flex;gap:6px;justify-content:center;margin-top:2px}
+.pip{width:14px;height:14px;border:2px solid var(--ink);border-radius:50%;position:relative}
+.pip.on:after{content:"";position:absolute;inset:-3px -2px;border-top:3px solid var(--ink);border-bottom:3px solid var(--ink);transform:rotate(-18deg);border-radius:2px}
+.pip.on.ai:after{border-color:var(--red)}
+#msg{min-height:34px;font-size:clamp(17px,5vw,22px);text-align:center;transition:transform .2s}
+#msg.pop{animation:pp .35s}
+@keyframes pp{0%{transform:scale(.8) rotate(-3deg)}60%{transform:scale(1.12) rotate(1deg)}100%{transform:none}}
+#wrap{width:min(88vw,52vh,420px);aspect-ratio:1;position:relative;filter:drop-shadow(0 6px 10px rgba(0,0,0,.12))}
+#wrap:before{content:"";position:absolute;inset:-4%;background:rgba(255,255,255,.35);border-radius:6px;transform:rotate(.8deg);box-shadow:0 1px 0 rgba(0,0,0,.08)}
+svg{position:relative;width:100%;height:100%;touch-action:manipulation;display:block}
+.pen{fill:none;stroke:var(--ink);stroke-linecap:round;stroke-linejoin:round;filter:url(#rough)}
+.pen.l1{stroke-width:4.2;opacity:.82}
+.pen.l2{stroke-width:2.2;opacity:.55}
+.pen.red{stroke:var(--red);stroke-width:5;opacity:.88}
+.dr{stroke-dasharray:1;stroke-dashoffset:1;animation:dw var(--t,.35s) ease-out forwards}
+@keyframes dw{to{stroke-dashoffset:0}}
+.hint{position:absolute;inset:0;pointer-events:none}
+.cellhover{fill:rgba(60,60,70,.0)}
+#ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(40,35,25,.42);z-index:5}
+#ov.on{display:flex}
+.card{background:#fbf7ea;border:3px solid var(--ink);border-radius:18px 24px 16px 26px/24px 16px 26px 18px;padding:24px 28px;text-align:center;transform:rotate(-1.5deg);box-shadow:6px 8px 0 rgba(0,0,0,.2);max-width:84vw;animation:pp .4s}
+.card h2{font-size:30px;margin-bottom:6px}
+.card p{font-size:17px;margin-bottom:14px}
+.card button{font:inherit;font-size:18px;padding:8px 22px;border:3px solid var(--ink);border-radius:14px 10px 16px 10px;background:#fff6c9;color:var(--ink);cursor:pointer}
+.card button:active{transform:scale(.95)}
+footer{font-size:12px;opacity:.6}
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+ <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+  <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7" result="n"/>
+  <feDisplacementMap in="SourceGraphic" in2="n" scale="2.4"/>
+ </filter></defs></svg>
+
+<header><h1><u>Tic</u> Tac Toe</h1><button id="mute" aria-label="Sound">🔊</button></header>
+<div class="score">
+ <div>You (X)<b id="sy">0</b><div class="pips" id="py"></div></div>
+ <div>Draw<b id="sd">0</b></div>
+ <div>CPU (O)<b id="sa">0</b><div class="pips" id="pa"></div></div>
+</div>
+<div id="msg">Your turn</div>
+<div id="wrap"><svg id="bd" viewBox="0 0 300 300"><g id="grid"></g><g id="marks"></g><g id="win"></g><g id="hit"></g></svg></div>
+<footer>First to win 2 rounds wins the match</footer>
+<div id="ov"><div class="card"><h2 id="ot"></h2><p id="op"></p><button id="ob">Play again</button></div></div>
+
+<script>
+/* ============ SOUND (WebAudio, no files) ============ */
+const SND=(()=>{
+ let ctx=null,master=null,muted=false,noiseBuf=null;
+ const init=()=>{
+  if(ctx){if(ctx.state==='suspended')ctx.resume();return true}
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
+  ctx=new AC();master=ctx.createGain();master.gain.value=.9;
+  const comp=ctx.createDynamicsCompressor();master.connect(comp);comp.connect(ctx.destination);
+  noiseBuf=ctx.createBuffer(1,ctx.sampleRate*1.5,ctx.sampleRate);
+  const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  return true};
+ const tone=(f,dur,type='sine',vol=.25,when=0,slide=0)=>{
+  if(muted||!init())return;const t=ctx.currentTime+when;
+  const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
+  if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide),t+dur);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.05)};
+ /* pencil scratch on paper: filtered noise with scribble-like amplitude wobble */
+ const scratch=(dur=.25,vol=.5,when=0,hz=3200)=>{
+  if(muted||!init())return;const t=ctx.currentTime+when;
+  const s=ctx.createBufferSource();s.buffer=noiseBuf;s.playbackRate.value=.8+Math.random()*.4;
+  const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=hz;bp.Q.value=.9;
+  const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=1200;
+  const g=ctx.createGain();g.gain.setValueAtTime(0,t);
+  const n=Math.max(3,Math.round(dur*22));
+  for(let i=0;i<n;i++){const k=t+dur*i/n;g.gain.linearRampToValueAtTime(vol*(.35+Math.random()*.65)*Math.sin(Math.PI*(i+.5)/n),k)}
+  g.gain.linearRampToValueAtTime(0,t+dur);
+  bp.frequency.setValueAtTime(hz,t);bp.frequency.linearRampToValueAtTime(hz*(.7+Math.random()*.6),t+dur);
+  s.connect(bp);bp.connect(hp);hp.connect(g);g.connect(master);s.start(t,Math.random()*.8,dur+.05)};
+ const tap=(when=0)=>{tone(140,.09,'sine',.35,when,-60);scratch(.03,.3,when,800)};
+ return{
+  unlock:init,scratch,
+  toggle(){muted=!muted;return muted},
+  click(){tone(660,.05,'triangle',.12);},
+  drawX(){scratch(.16,.55);scratch(.16,.55,.2);tap(.38)},
+  drawO(){scratch(.38,.55,0,2800);tap(.4)},
+  hover(){tone(900,.03,'sine',.04)},
+  bad(){tone(180,.12,'square',.08);tone(150,.14,'square',.08,.1)},
+  line(){scratch(.45,.7,0,3800)},
+  roundWin(){[523,659,784,1047].forEach((f,i)=>{tone(f,.28,'triangle',.22,i*.1);tone(f*2,.2,'sine',.06,i*.1)})},
+  roundLose(){[392,330,262,196].forEach((f,i)=>tone(f,.3,'sawtooth',.1,i*.13))},
+  draw(){tone(440,.2,'triangle',.18);tone(440,.3,'triangle',.18,.22)},
+  matchWin(){const m=[523,659,784,1047,784,1047,1319];m.forEach((f,i)=>{tone(f,.35,'triangle',.25,i*.12);tone(f/2,.35,'sine',.12,i*.12)});
+   [0,.5,.9].forEach(w=>tone(1568,.5,'sine',.08,.9+w))},
+  matchLose(){[330,277,233,175,131].forEach((f,i)=>tone(f,.4,'sawtooth',.11,i*.18,-20))}
+ }})();
+
+/* ============ GAME ============ */
+const $=id=>document.getElementById(id);
+const NS='http://www.w3.org/2000/svg';
+const LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const j=n=>(Math.random()-.5)*n;
+const el=(tag,attrs,parent)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent&&parent.appendChild(e);return e};
+const stroke=(d,cls,parent,t,delay=0)=>{const p=el('path',{d,pathLength:1,class:'pen dr '+cls},parent);
+ p.style.setProperty('--t',t+'s');p.style.animationDelay=delay+'s';return p};
+const line2=(x1,y1,x2,y2,parent,t,delay=0)=>{
+ [['l1',3],['l2',4.5]].forEach(([c,w],i)=>{
+  const mx=(x1+x2)/2+j(5),my=(y1+y2)/2+j(5);
+  stroke(`M${x1+j(w)},${y1+j(w)} Q${mx},${my} ${x2+j(w)},${y2+j(w)}`,c,parent,t,delay)})};
+
+let board,turn,over,lock,sc,round,starter;
+sc={y:0,a:0,d:0,wy:0,wa:0};
+
+function drawGrid(){
+ const g=$('grid');g.innerHTML='';
+ line2(100,12,100,288,g,.5,0);line2(200,12,200,288,g,.5,.15);
+ line2(12,100,288,100,g,.5,.3);line2(12,200,288,200,g,.5,.45);
+ SND.scratch&&0;
+}
+function drawHit(){
+ const h=$('hit');h.innerHTML='';
+ for(let i=0;i<9;i++){
+  const r=el('rect',{x:(i%3)*100,y:Math.floor(i/3)*100,width:100,height:100,fill:'transparent'},h);
+  r.addEventListener('pointerdown',e=>{e.preventDefault();SND.unlock();humanMove(i)});
+ }
+}
+function drawX(c,col){
+ const cx=(c%3)*100+50,cy=Math.floor(c/3)*100+50,r=26+j(4),g=$('marks');
+ const grp=el('g',{},g);
+ line2(cx-r,cy-r,cx+r,cy+r,grp,.22,0);
+ line2(cx+r,cy-r,cx-r,cy+r,grp,.22,.24);
+ SND.drawX();
+}
+function drawO(c){
+ const cx=(c%3)*100+50,cy=Math.floor(c/3)*100+50,r=27+j(3),g=$('marks');
+ const grp=el('g',{},g);
+ [['l1',2.5],['l2',4]].forEach(([cls,w])=>{
+  let d='',N=34,start=-1.9+j(.5);
+  for(let i=0;i<=N;i++){
+   const a=start+(i/N)*(Math.PI*2+.55),rr=r+(i/N)*4+j(w*.5);
+   const x=cx+Math.cos(a)*rr*1.03,y=cy+Math.sin(a)*rr;
+   d+=(i?'L':'M')+x.toFixed(1)+','+y.toFixed(1)}
+  stroke(d,cls,grp,.38,0)});
+ SND.drawO();
+}
+function winner(b){
+ for(const l of LINES){const[a,c,d]=l;if(b[a]&&b[a]===b[c]&&b[a]===b[d])return{p:b[a],l}}
+ return b.every(x=>x)?{p:'D'}:null}
+function minimax(b,p,depth){
+ const w=winner(b);if(w)return w.p==='O'?10-depth:w.p==='X'?depth-10:0;
+ let best=p==='O'?-99:99;
+ for(let i=0;i<9;i++)if(!b[i]){b[i]=p;const s=minimax(b,p==='O'?'X':'O',depth+1);b[i]='';
+  best=p==='O'?Math.max(best,s):Math.min(best,s)}
+ return best}
+function aiPick(){
+ const free=[];board.forEach((v,i)=>{if(!v)free.push(i)});
+ /* always take a winning move / block sometimes, otherwise mostly smart, sometimes a human-like mistake */
+ const scored=free.map(i=>{board[i]='O';const s=minimax(board,'X',1);board[i]='';return{i,s}});
+ const best=Math.max(...scored.map(x=>x.s));
+ const win=scored.find(x=>{board[x.i]='O';const w=winner(board);board[x.i]='';return w&&w.p==='O'});
+ if(win)return win.i;
+ if(Math.random()<.28)return free[Math.floor(Math.random()*free.length)];
+ const top=scored.filter(x=>x.s===best);return top[Math.floor(Math.random()*top.length)].i}
+
+function setMsg(t){const m=$('msg');m.textContent=t;m.classList.remove('pop');void m.offsetWidth;m.classList.add('pop')}
+function newRound(){
+ board=Array(9).fill('');over=false;lock=false;
+ $('marks').innerHTML='';$('win').innerHTML='';
+ drawGrid();drawHit();
+ round++;starter=round%2?'X':'O';
+ SND.scratch(.9,.35,0,3000);
+ if(starter==='X'){turn='X';setMsg('Your turn ✏️')}
+ else{turn='O';lock=true;setMsg('CPU is thinking…');setTimeout(aiMove,900)}
+}
+function humanMove(i){
+ if(over||lock||turn!=='X'||board[i]){if(!over&&!lock&&board[i])SND.bad();return}
+ board[i]='X';drawX(i);
+ if(check())return;
+ turn='O';lock=true;setMsg('CPU is thinking…');
+ setTimeout(aiMove,650+Math.random()*500);
+}
+function aiMove(){
+ if(over)return;
+ const i=aiPick();board[i]='O';drawO(i);
+ if(check())return;
+ turn='X';lock=false;setMsg('Your turn ✏️');
+}
+function check(){
+ const w=winner(board);if(!w)return false;
+ over=true;lock=true;
+ if(w.p==='D'){
+  sc.d++;setMsg("It's a draw!");SND.draw();updScore();
+  setTimeout(newRound,1700);
+  /* a draw does not count: replay */
+  round--;return true}
+ const[a,,c]=[w.l[0],0,w.l[2]];
+ const x1=(a%3)*100+50,y1=Math.floor(a/3)*100+50,x2=(c%3)*100+50,y2=Math.floor(c/3)*100+50;
+ const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1,ex=dx/L*34,ey=dy/L*34;
+ setTimeout(()=>{
+  const g=$('win');SND.line();
+  [3,4].forEach(w2=>stroke(`M${x1-ex+j(w2)},${y1-ey+j(w2)} Q${(x1+x2)/2+j(6)},${(y1+y2)/2+j(6)} ${x2+ex+j(w2)},${y2+ey+j(w2)}`,'red',g,.5,0));
+ },350);
+ setTimeout(()=>{
+  if(w.p==='X'){sc.y++;sc.wy++;setMsg('You won the round! 🎉');SND.roundWin()}
+  else{sc.a++;sc.wa++;setMsg('CPU won the round');SND.roundLose()}
+  updScore();
+  if(sc.wy>=2||sc.wa>=2)setTimeout(endMatch,1400);else setTimeout(newRound,2000);
+ },900);
+ return true}
+function updScore(){
+ $('sy').textContent=sc.y;$('sa').textContent=sc.a;$('sd').textContent=sc.d;
+ const pips=(id,n,cls)=>{$(id).innerHTML=[0,1].map(i=>`<span class="pip ${i<n?'on '+cls:''}"></span>`).join('')};
+ pips('py',sc.wy,'');pips('pa',sc.wa,'ai')}
+const standalone=window.parent===window;
+function endMatch(){
+ const won=sc.wy>=2;
+ $('ot').textContent=won?'You Win! 🏆':'You Lost';
+ $('op').textContent=won?'Great game! Reward on the way…':'Better luck next time!';
+ $('ob').style.display=standalone?'inline-block':'none';
+ $('ov').classList.add('on');
+ won?SND.matchWin():SND.matchLose();
+ if(!standalone)setTimeout(()=>{parent.postMessage({ws:won?'complete':'lose',score:sc.y},'*')},1900);
+}
+function start(){
+ sc={y:0,a:0,d:0,wy:0,wa:0};round=0;updScore();$('ov').classList.remove('on');newRound()}
+$('ob').onclick=()=>{SND.click();start()};
+$('mute').onclick=()=>{SND.unlock();const m=SND.toggle();$('mute').textContent=m?'🔇':'🔊';if(!m)SND.click()};
+addEventListener('pointerdown',()=>SND.unlock(),{once:true});
+start();
+</script></body></html>
