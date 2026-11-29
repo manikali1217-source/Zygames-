@@ -457,12 +457,13 @@ askWithdraw = function () { if (ST.banned) return toast('Account blocked'); base
 
 /* =====================================================================
    REAL REFERRAL SYSTEM (fake invites band)
-   - Link: https://t.me/Zygames_bot?startapp=ref_<TelegramID>
+   - Link: https://t.me/Zygames_bot?startapp=<TelegramID>      (ref_ hata diya)
    - Naya user inviter ke saath referrals/<invitee TG ID> me "pending" save hota hai
    - Dost ki pehli game jeetne par "verified" => tabhi inviter ka count badhta hai
    - Self-invite, duplicate invite, purana user, bot account: sab block
    ===================================================================== */
-const myRefLink = () => TGU ? `${BOT_LINK}?startapp=ref_${TGU.id}` : BOT_LINK;
+/* CHANGE 1: link me ab ref_ nahi, sirf ID */
+const myRefLink = () => TGU ? `${BOT_LINK}?startapp=${TGU.id}` : BOT_LINK;
 
 /* refer page me naya Telegram link dikhao */
 const baseRefer = V.refer;
@@ -496,7 +497,8 @@ async function initReferral() {
   try {
     const rref = DB.collection('referrals').doc(me);       /* doc id = invitee TG ID => ek user ka sirf ek inviter */
     const sp = (TG.initDataUnsafe && TG.initDataUnsafe.start_param) || '';
-    const m = /^ref_(\d{4,15})$/.exec(sp);
+    /* CHANGE 2: naya link (6959062335) aur purana link (ref_6959062335) dono chalenge */
+    const m = /^(?:ref_)?(\d{4,15})$/.exec(sp);
     const snap = await rref.get();
     const isNew = !ST.joinedAt && !ST.earned && (Number(ST.coins) || 0) === 0;   /* purana user refer nahi ho sakta */
     if (!snap.exists && m && m[1] !== me && isNew) {                              /* self-invite block */
