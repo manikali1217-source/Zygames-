@@ -88,8 +88,6 @@ let live = null;
 function play(id) {
   const g = LIST.find(x => x.id === id);
   if (!g || live || adBusy) return;
-  if (ST.tokens < 1) return sheet('Need Token', `<p>1 game = 1 ${A('telegram', 18).replace('class="as"', 'class="as" style="display:inline"')} token</p>`, 'Watch Ad +1', () => getToken());
-  ST.tokens--; save();
   live = { g, t: Date.now() };
   const o = document.createElement('div'); o.id = 'gm'; o.className = 'gmo';
   o.innerHTML = `<div class="gb"><button class="bk" onclick="closeGame()">${A('back', 18)}</button><span>${g.name}</span><span style="margin-left:auto">Win: +${g.coins} coin</span></div><iframe src="${g.url}${g.url.includes('?') ? '&' : '?'}tokens=${ST.tokens}" allow="autoplay;fullscreen"></iframe>`;
@@ -100,16 +98,14 @@ function endGame(won) {
   const { g, t } = live; live = null;
   const o = $('gm'); if (o) o.remove();
   go(cur);
-  if (!won) { showAd('interstitial'); return; }
+  if (!won) return;
   if (Date.now() - t < MIN_PLAY_SEC * 1000) return toast('Too fast: no reward');
   addCoins(g.coins); toast('+' + g.coins + ' coins');
 }
 function closeGame() { endGame(false); }   /* beech me chhodna = haar */
-/* haar ke baad game ke andar hi dobara khelna: 1 token aur katega */
+/* haar ke baad game ke andar hi dobara khelna (ab free) */
 function retryGame(f) {
   if (!live) return;
-  if (ST.tokens < 1) return f.contentWindow.postMessage({ ws: 'retry-no' }, '*');
-  ST.tokens--; save();
   live.t = Date.now();
   f.contentWindow.postMessage({ ws: 'retry-ok', tokens: ST.tokens }, '*');
 }
@@ -276,7 +272,6 @@ function startRedeemAnim() {
 const baseGo = go;
 go = function (v) {
   baseGo(v);
-  if (v === 'home' || v === 'games') $('scr').querySelector('.hd').insertAdjacentHTML('afterend', tokenBar());
   if (v === 'history') loadHistory();
 };
 
@@ -379,8 +374,7 @@ function applyCfg(c) {
   MIN_PLAY_SEC = num(c.minPlaySec, MIN_PLAY_SEC); MAX_TOKEN_ADS = num(c.maxTokenAds, MAX_TOKEN_ADS);
   STREAK_COINS = num(c.streakCoins, STREAK_COINS);
   Object.assign(WIN_COINS, c.winCoins);
-  if (c.appA) APP_A = c.appA;
-  if (c.appB) APP_B = c.appB;
+  /* app ka naam ab sirf index.html (APP_A / APP_B) se aata hai, admin config se nahi */
   if (c.spin && c.spin.length === 8) SPIN_PRIZES.splice(0, 8, ...c.spin);
   (c.refs || []).forEach((r, i) => { if (REF_REWARDS[i]) Object.assign(REF_REWARDS[i], { n: r.n, r: r.r, t: `Invite ${r.n} friends` }); });
   (c.tasks || []).forEach((t, i) => { if (TASKS[i]) { TASKS[i].ads = t.ads || TASKS[i].ads; TASKS[i].n = num(t.n, TASKS[i].n); } });
@@ -491,6 +485,8 @@ async function connect() {
     const ref = DB.collection('users').doc(user.uid), snap = await ref.get();
     if (snap.exists) Object.assign(ST, snap.data()); else await ref.set(ST);
     UID = user.uid;
+    /* Telegram ka naam aur profile photo (sirf Telegram ke andar milta hai) */
+    if (TGU) { ST.name = tgName(); ST.photo = TGU.photo_url || ''; ST.tgId = TGU.id; }
     await loadCfg();
     ready = true; connError = '';
     dailyCheck();
@@ -503,6 +499,7 @@ async function connect() {
 }
 boot = function () {
   try { const c = JSON.parse(localStorage.getItem(CFG_KEY)); if (c) applyCfg(c); } catch (e) {}
+  if (TGU) { ST.name = tgName(); ST.photo = TGU.photo_url || ''; }
   go('home');
   connect();
   /* app loading screen: kam se kam 3.4 sec dikhao, phir fade-out */
@@ -517,7 +514,7 @@ const gate = fn => function (...args) {
 play = gate(play); getToken = gate(getToken); doTask = gate(doTask); openSpin = gate(openSpin);
 convert = gate(convert); claimRef = gate(claimRef); askWithdraw = gate(askWithdraw);
 
-/* game tap karne par hi load hota hai; tab tak Hitgames animated loader, game load hote hi hat jata hai */
+/* game tap karne par hi load hota hai; tab tak Zygames animated loader, game load hote hi hat jata hai */
 const openGame = play;
 play = function (id) {
   openGame(id);
@@ -528,6 +525,7 @@ play = function (id) {
   l.className = 'gld'; l.id = 'gld';
   l.innerHTML = LDTXT() + '<div class="ldb"><i></i></div>';
   o.appendChild(l);
+  try { ZySfx.letters(7); } catch (e) {}              /* loading text ka sound */
   const hide = () => { l.classList.add('out'); setTimeout(() => l.remove(), 450); };
   f.addEventListener('load', () => setTimeout(hide, 300));
   setTimeout(hide, 15000);                           /* safety: 15 sec baad bhi hat jaye */
