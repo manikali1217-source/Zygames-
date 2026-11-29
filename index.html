@@ -268,13 +268,15 @@ nav button.on svg{animation:nbn .55s ease}
   <div class="ldb"><i></i></div>
  </div>
 </div>
+<script src="sound.js"></script>
 <script>
 /* loading animation tab shuru hoti hai jab font ready ho, taaki text pehle se likha hua na dikhe */
 (function(){const l=document.getElementById('ld');let d=0;
- const go=()=>{if(d||!l)return;d=1;window.__ld0=performance.now();requestAnimationFrame(()=>l.classList.add('go'))};
+ const go=()=>{if(d||!l)return;d=1;window.__ld0=performance.now();requestAnimationFrame(()=>{l.classList.add('go');try{ZySfx.letters(7)}catch(e){}})};
  try{document.fonts.load('800 50px Poppins').then(go,go)}catch(e){go()}
  setTimeout(go,900)})();
 </script>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -332,6 +334,17 @@ const firebaseConfig={
 };
 let DB=null,UID=null,_st=null;
 let ST={coins:48,gems:0,invited:0,claimed:{},spin:'',earned:0,streak:0,lastDay:'',code:Math.random().toString(36).slice(2,8).toUpperCase()};
+/* ================= TELEGRAM WEBAPP SDK ================= */
+const TG=window.Telegram&&Telegram.WebApp;
+let TGU=null;
+try{if(TG){TG.ready();TG.expand();
+ try{TG.setHeaderColor('#0b0920');TG.setBackgroundColor('#0b0920')}catch(e){}
+ try{TG.disableVerticalSwipes&&TG.disableVerticalSwipes()}catch(e){}
+ TGU=(TG.initDataUnsafe&&TG.initDataUnsafe.user)||null}}catch(e){}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tgName=()=>TGU?[TGU.first_name,TGU.last_name].filter(Boolean).join(' '):'';
+/* Telegram ki profile photo; na ho to default avatar */
+const avatar=()=>ST.photo?`<img class="pi" src="${esc(ST.photo)}" alt="" referrerpolicy="no-referrer" onerror="pf(this,'avatar','pi')">`:PI('avatar','avatar');
 /* save() ab Firestore me users/<uid> document me likhta hai (0.4s ruk ke, bar-bar na likhe) */
 function save(){if(!DB||!UID)return;clearTimeout(_st);
  _st=setTimeout(()=>DB.collection('users').doc(UID).set(ST,{merge:true}).catch(e=>console.warn('save fail',e)),400)}
@@ -351,6 +364,7 @@ async function boot(){
   const ref=DB.collection('users').doc(UID),snap=await ref.get();
   if(snap.exists)Object.assign(ST,snap.data());else await ref.set(ST);
  }catch(e){console.warn(e);setTimeout(()=>toast('Offline: data not saved'),300)}
+ if(TGU){ST.name=tgName();ST.photo=TGU.photo_url||'';ST.tgId=TGU.id;save()}
  dailyCheck();go('home');
  const wait=Math.max(0,3400-(performance.now()-(window.__ld0||t0)));
  setTimeout(()=>{const l=$('ld');if(l){l.classList.add('out');setTimeout(()=>l.remove(),600)}},wait);
@@ -414,8 +428,7 @@ const STREAK_BONUS=200;
 const QUESTS=[
  {id:'q1',t:'Play Monopoly Go',d:'Play and reach board 10',lv:'Easy',m:5,xp:250,c:10,p:7,n:10,ic:'quest_game',bg:'#2a1f66',bd:'#5a43c8',act:'games'},
  {id:'q2',t:'Complete a Survey',d:'Answer all questions honestly',lv:'Easy',m:3,xp:500,c:20,p:0,n:1,ic:'quest_survey',bg:'#12306a',bd:'#2b63c0'},
- {id:'q3',t:'Shop at Nike',d:'Make a purchase of any amount',lv:'Medium',m:10,cb:'8%',p:0,n:1,ic:'quest_shop',bg:'#173d22',bd:'#2f8a3f',pc:'g'},
- {id:'q4',t:'Watch 2 Videos',d:'Watch 2 ads completely',lv:'Easy',m:2,xp:100,c:5,p:1,n:2,ic:'quest_video',bg:'#2e1a5e',bd:'#6a35d8'}
+ {id:'q3',t:'Shop at Nike',d:'Make a purchase of any amount',lv:'Medium',m:10,cb:'8%',p:0,n:1,ic:'quest_shop',bg:'#173d22',bd:'#2f8a3f',pc:'g'}
 ];
 const FBK={
  avatar:`<svg viewBox="0 0 48 48"><rect width="48" height="48" fill="#3a2a8a"/><circle cx="24" cy="19" r="8" fill="#ffd1a6"/><path d="M7 48c2-11 9-15 17-15s15 4 17 15z" fill="#2b6cff"/></svg>`,
@@ -439,8 +452,8 @@ V.redeem=()=>{
   <div class="qp"><div class="pf ${x.pc||''}" style="--w:${x.p/x.n*100}%;--d:${i}"><i></i></div><em>${x.p}/${x.n}</em></div></div>
   <div class="qr">${x.cb?`<div class="rw cb"><b>${x.cb}</b><span>Cashback</span></div>`:`<div class="rw"><b>+${x.xp}<i class="xp">XP</i></b><span>+${x.c} ${A('coin',14)}</span></div>`}<span class="chv">${SV('chevr',14)}</span></div></div>`}).join('');
  const dots=['M','T','W','T','F','S','S'].map((l,i)=>`<div><span class="sd${i<pos?' on':''}" style="--i:${i}">${i<pos?SV('check',11):''}</span>${l}</div>`).join('');
- return `<div class="rh rv" style="--d:${n()}"><div class="av"><div class="in">${PI('avatar','avatar')}</div>${HEXB}</div>
-  <div class="nm"><b>${ST.name||USER_NAME} 👋</b><small>Level ${L.lv}</small></div><button class="bel" onclick="toast('No new notifications')">${SV('bell',20)}</button></div>
+ return `<div class="rh rv" style="--d:${n()}"><div class="av"><div class="in">${avatar()}</div>${HEXB}</div>
+  <div class="nm"><b>${esc(ST.name||USER_NAME)} 👋</b><small>Level ${L.lv}</small></div><button class="bel" onclick="toast('No new notifications')">${SV('bell',20)}</button></div>
  <div class="xr rv" style="--d:${n()}"><div class="pf" style="--w:${L.p}%;--d:1"><i></i></div><small>${fmt(L.to)} XP to Level ${L.lv+1}</small></div>
  <div class="bal rv" style="--d:${n()}"><img class="rb" src="assets/${REDEEM_BANNER}.png" alt="" onerror="this.remove()">
   <i class="spk" style="right:18%;top:14%"></i><i class="spk" style="right:6%;top:46%;animation-delay:.9s"></i><i class="spk" style="right:34%;bottom:12%;animation-delay:1.6s"></i>
@@ -506,13 +519,15 @@ function doSpin(){
 /* ================= GAMES (games/ folder se) ================= */
 /* Game ke andar jeetne/khatam hone par ye bhejo:  parent.postMessage({ws:'complete',score:123},'*')  */
 let curG=null;
+/* true = game ke andar bahar ki (ad) scripts block (sirf Chrome/Android WebView). Agar koi game CDN library use kare to wo bhi ruk sakti hai, isliye pehle test karo */
+const BLOCK_GAME_ADS=false;
 /* game loading text: Zygames letters ek ek karke bade hote hain */
 const LDTXT=()=>`<div class="ldw"><div class="ldt">${[...'Zygames'].map((c,i)=>`<span class="${i<2?'g':''}" style="--i:${i}">${c}</span>`).join('')}</div></div>`;
 
 function play(id){const g=LIST.find(x=>x.id===id);if(!g)return;curG=g;
  const o=document.createElement('div');o.id='gm';o.className='gmo';
  o.innerHTML=`<div class="gb"><button class="bk" onclick="closeGame()">${A('back',18)}</button><span>${g.name}</span></div>
- <iframe src="${g.url}" allow="autoplay;fullscreen"></iframe>
+ <iframe src="${g.url}" allow="autoplay;fullscreen" ${BLOCK_GAME_ADS?`csp="script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; frame-src 'self'"`:''}></iframe>
  <div class="gld" id="gld">${LDTXT()}<div class="ldb"><i></i></div></div>`;
  $('app').appendChild(o);
  const hide=()=>{const l=o.querySelector('#gld');if(l){l.classList.add('out');setTimeout(()=>l.remove(),450)}};
