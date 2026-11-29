@@ -8,7 +8,7 @@
 const AG_COIN  = '62552';     /* Coin Task  (AdsGram rewarded) */
 const AG_TOKEN = '62553';     /* Token Task (AdsGram rewarded) */
 const AG_TASK  = 'task-62554';    /* Gem Task   (AdsGram Task format) */
-const AG_WIN   = '62556';     /* game win ad (AdsGram) */
+const AG_WIN   = 'int-62556';     /* game win ad (AdsGram) */
 
 const COIN_AD_REWARD   = 5;       /* 1 ad = kitne coin */
 const TOKEN_AD_REWARD  = 10;      /* 1 ad = kitne game token */
@@ -60,7 +60,7 @@ async function agShow(base) {
   try { const r = await agRun(first); return !!(r && r.done); }
   catch (e) {
     const msg = String((e && (e.description || e.message)) || '');
-    if (/prefix|block type/i.test(msg)) {
+    if (/prefix|block type|start with|starts with|int-/i.test(msg)) {
       const alt = swapId(first);
       try {
         const r = await agRun(alt);
