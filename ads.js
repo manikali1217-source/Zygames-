@@ -23,7 +23,8 @@ const CD = {                      /* cooldown (ms) */
   coin: 10 * 60e3,
   token: 60 * 60e3,
   gem: 3 * 60 * 60e3,
-  survey: 60 * 60e3
+  survey: 60 * 60e3,
+  gemgap: 60 * 1000          /* 1 task poora hone ke baad agla task kam se kam 1 minute baad */
 };
 
 /* ================= HELPERS ================= */
@@ -98,7 +99,7 @@ let gemRetry = null;
 function mountGemTask() {
   clearTimeout(gemRetry);
   const box = $('gtask');
-  if (!box || cdLeft('gem') > 0) return;
+  if (!box || cdLeft('gem') > 0 || cdLeft('gemgap') > 0) return;
   if (!customElements.get('adsgram-task')) { gemRetry = setTimeout(mountGemTask, 2000); return; }
   box.innerHTML = `<adsgram-task data-block-id="${AG_TASK}" data-debug="false">
     <span slot="reward">Task</span><div slot="button">Go</div><div slot="claim">Claim</div><div slot="done">Done</div></adsgram-task>`;
@@ -110,12 +111,14 @@ function mountGemTask() {
   el.addEventListener('onBannerNotFound', none);
   el.addEventListener('onError', none);
   el.addEventListener('onTooLongSession', none);
+  let got = false;
   el.addEventListener('reward', () => {
+    if (got) return; got = true;               /* ek task = ek hi reward */
     ST.gemN = (Number(ST.gemN) || 0) + 1;
     if (ST.gemN >= GEM_TASKS_BATCH) {
       ST.gemN = 0; ST.gems += GEM_REWARD; ST.tokens += GEM_TOKEN_REWARD; setCd('gem');
       toast('+' + GEM_REWARD + ' gem, +' + GEM_TOKEN_REWARD + ' token');
-    } else toast('Task ' + ST.gemN + '/' + GEM_TASKS_BATCH);
+    } else { setCd('gemgap'); toast('Task ' + ST.gemN + '/' + GEM_TASKS_BATCH + ' done. Next task in 1 min'); }
     save(); rf(); rerenderTrophy();
   });
 }
@@ -131,7 +134,9 @@ ${feedHtml()}
 <div class="sh"><span class="st">Daily Tasks</span></div>
 ${row('gem', 'Gem Task', `+${GEM_REWARD} ${A('gem', 16)} +${GEM_TOKEN_REWARD} ${A('telegram', 16)} • ${Number(ST.gemN) || 0}/${GEM_TASKS_BATCH} tasks`,
     cdLeft('gem') > 0 ? `<span class="tag" data-cd="gem">${fmtT(cdLeft('gem'))}</span>` : '')}
-${cdLeft('gem') > 0 ? '' : '<div id="gtask"></div>'}
+${cdLeft('gem') > 0 ? '' : cdLeft('gemgap') > 0
+  ? `<div class="gt"><small>Next task in <b data-cd="gemgap">${fmtT(cdLeft('gemgap'))}</b></small></div>`
+  : '<div id="gtask"></div>'}
 ${row('coin', 'Coin Task', `+${COIN_AD_REWARD} ${A('coin', 16)} per ad`, btn('coin', "doTask('coin')"))}
 ${row('telegram', 'Token Task', `+${TOKEN_AD_REWARD} ${A('telegram', 16)} per ad • ${Number(ST.tkN) || 0}/${TOKEN_ADS_BATCH} ads`, btn('token', "doTask('token')"))}`;
 };
