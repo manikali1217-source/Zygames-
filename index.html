@@ -3,6 +3,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Zygames</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!-- ADS SDK: AdsGram + Monetag -->
+<script src="https://sad.adsgram.ai/js/sad.min.js"></script>
+<script src='//libtl.com/sdk.js' data-zone='12379360' data-sdk='show_12379360'></script>
 <style>
 :root{--u:calc(min(100vw,390px)/360);--pu1:#b455ff;--pu2:#6b1fe0;--card:#1b1847;--mut:#9a96c8}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
@@ -538,5 +541,8 @@ addEventListener('message',e=>{const d=e.data,f=document.querySelector('#gm ifra
 
 </script>
 <!-- ?v=2 : naya version load karne ke liye. Agli baar badlav karo to v=3, v=4 likho -->
-<script src="wallet.js?v=5"></script>
-<script src="notify.js?v=2"></script></body></html>
+<script src="wallet.js?v=6"></script>
+<script src="notify.js?v=2"></script>
+<!-- ADS (AdsGram + Monetag): wallet.js ke BAAD load hona zaroori hai -->
+<script src="ads.js?v=1"></script>
+</body></html>
