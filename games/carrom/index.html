@@ -428,7 +428,8 @@ html,body{height:100%;overflow:hidden;background:#0b0920;font-family:Poppins,sys
     '.cr-ov button.sec{background:rgba(255,255,255,.18);color:#fff}' +
     '.cr-toast{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);background:rgba(0,0,0,.8);padding:9px 18px;border-radius:12px;font-weight:700;font-size:15px;pointer-events:none;opacity:0;transition:opacity .25s;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}' +
     '.cr-toast.show{opacity:1}' +
-    '.cr-mn{width:44px;height:44px;border-radius:9px;display:grid;place-items:center;padding:0;border:2px solid #e6bd86;background:' + BG('btn_menu','100% 100%') + 'linear-gradient(145deg,#c9965c,#8a5a2b 60%,#6a4119);box-shadow:0 3px 7px #000a}' +
+    '.cr-mn{display:none!important}' +
+    '.cr-menu{display:none!important}' +
     '.cr-mn .bars{display:grid;gap:5px;width:22px}.cr-mn .bars i{display:block;height:4px;border-radius:2px;background:linear-gradient(#fff3d0,#e9c98d)}' +
     '.cr-menu{position:absolute;inset:0;z-index:20;pointer-events:none}.cr-menu.open{pointer-events:auto}' +
     '.cr-mback{position:absolute;inset:0;background:#000;opacity:0;transition:opacity .32s}.cr-menu.open .cr-mback{opacity:.6}' +
@@ -456,8 +457,21 @@ html,body{height:100%;overflow:hidden;background:#0b0920;font-family:Poppins,sys
     var online = (match.opponentType === 'human' || match.ai === false || match.online === true);
     var net = match.net || null;
     var myIdx = net ? (match.role === 'guest' ? 1 : 0) : (online ? (match.myIndex || 0) : 0);
-    var meN = match.me || 'You', opN = match.opponent || 'Bot';
-    var meA = match.meAvatar || '', opA = match.opponentAvatar || '';
+
+    // Offline computer opponent gets a fresh display identity for each match.
+    var botNames = ['Aarav', 'Vivaan', 'Aditya', 'Reyansh', 'Arjun', 'Kabir', 'Ishaan', 'Rohan', 'Dev', 'Vihaan', 'Aanya', 'Anaya', 'Meera', 'Kiara', 'Diya', 'Myra', 'Sara', 'Ira', 'Zoya', 'Riya', 'Rahul', 'Aman', 'Karan', 'Neha', 'Priya', 'Sahil', 'Ritika', 'Yash', 'Tanya', 'Manav'];
+    function randomBotIdentity() {
+      var name = botNames[Math.floor(Math.random() * botNames.length)];
+      var palettes = [['#ff7a59','#7b2ff7'],['#00c6ff','#0072ff'],['#f857a6','#ff5858'],['#43e97b','#38f9d7'],['#f6d365','#fda085'],['#a18cd1','#fbc2eb'],['#667eea','#764ba2'],['#f093fb','#f5576c']];
+      var c = palettes[Math.floor(Math.random() * palettes.length)];
+      var symbols = ['★','◆','✦','●','▲','✧','✪','⬟'];
+      var symbol = symbols[Math.floor(Math.random() * symbols.length)];
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="' + c[0] + '"/><stop offset="1" stop-color="' + c[1] + '"/></linearGradient></defs><rect width="96" height="96" rx="48" fill="url(%23g)"/><circle cx="48" cy="48" r="36" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3"/><text x="48" y="62" text-anchor="middle" font-size="43" font-family="Arial,sans-serif" font-weight="700" fill="#fff">' + symbol + '</text></svg>';
+      return { name: name, avatar: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg) };
+    }
+    var botIdentity = online ? null : randomBotIdentity();
+    var meN = match.me || 'You', opN = online ? (match.opponent || 'Player') : botIdentity.name;
+    var meA = match.meAvatar || '', opA = online ? (match.opponentAvatar || '') : botIdentity.avatar;
     var o = {
       mode: online ? 'online' : 'bot',
       names: myIdx === 0 ? [meN, opN] : [opN, meN],
