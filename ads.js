@@ -5,10 +5,10 @@
    ===================================================================== */
 
 /* ================= SETTINGS ================= */
-const AG_COIN  = 'int-62552';     /* Coin Task  (AdsGram rewarded) */
-const AG_TOKEN = 'int-62553';     /* Token Task (AdsGram rewarded) */
+const AG_COIN  = '62552';     /* Coin Task  (AdsGram rewarded) */
+const AG_TOKEN = '62553';     /* Token Task (AdsGram rewarded) */
 const AG_TASK  = 'task-62554';    /* Gem Task   (AdsGram Task format) */
-const AG_WIN   = 'int-62556';     /* game win ad (AdsGram) */
+const AG_WIN   = '62556';     /* game win ad (AdsGram) */
 
 const COIN_AD_REWARD   = 5;       /* 1 ad = kitne coin */
 const TOKEN_AD_REWARD  = 10;      /* 1 ad = kitne game token */
@@ -43,13 +43,32 @@ adsgram-task{display:block;margin-top:calc(8*var(--u))}
 
 /* ================= ADSGRAM (rewarded) ================= */
 const AGC = {};
-function agShow(blockId) {
-  if (!window.Adsgram) { toast('Ad not loaded'); return Promise.resolve(false); }
+/* Reward block = sirf number (62552). Interstitial block = "int-" prefix (int-62552).
+   Galat prefix ka error aaye to code khud doosra try karta hai aur sahi wala yaad rakhta hai. */
+const AGK = 'ag_ids';
+let AGM = {}; try { AGM = JSON.parse(localStorage.getItem(AGK)) || {}; } catch (e) {}
+const swapId = b => b.startsWith('int-') ? b.slice(4) : 'int-' + b;
+function agRun(blockId) {
   try { AGC[blockId] = AGC[blockId] || window.Adsgram.init({ blockId }); }
-  catch (e) { toast('Ad error'); return Promise.resolve(false); }
-  return AGC[blockId].show()
-    .then(r => !!(r && r.done))
-    .catch(e => { toast((e && e.description) || 'No ad available'); return false; });
+  catch (e) { return Promise.reject({ description: String(e && e.message || e) }); }
+  return AGC[blockId].show();
+}
+async function agShow(base) {
+  if (!window.Adsgram) { toast('Ad not loaded'); return false; }
+  const first = AGM[base] || base;
+  try { const r = await agRun(first); return !!(r && r.done); }
+  catch (e) {
+    const msg = String((e && (e.description || e.message)) || '');
+    if (/prefix|block type/i.test(msg)) {
+      const alt = swapId(first);
+      try {
+        const r = await agRun(alt);
+        AGM[base] = alt; try { localStorage.setItem(AGK, JSON.stringify(AGM)); } catch (_) {}
+        return !!(r && r.done);
+      } catch (e2) { toast((e2 && e2.description) || 'No ad available'); return false; }
+    }
+    toast(msg || 'No ad available'); return false;
+  }
 }
 
 /* ================= COIN / TOKEN TASK ================= */
