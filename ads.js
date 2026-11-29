@@ -213,3 +213,15 @@ function startSurvey() {
 }
 const questGoAds = questGo;
 questGo = function (id) { if (id === 'q2') return startSurvey(); questGoAds(id); };
+
+/* ================= RETRY (game ke andar dobara khelna) = 1 token ================= */
+const retryBase = retryGame;
+let lastRetry = 0;
+retryGame = function (f) {
+  if (!live) return;
+  if (Date.now() - lastRetry < 800) return;               /* game ne double message bheja to ek hi baar token kate */
+  if ((Number(ST.tokens) || 0) < 1) { toast('Need 1 game token'); endGame(false); return; }
+  lastRetry = Date.now();
+  ST.tokens--; save(); rf();
+  retryBase(f);                                           /* ab game ko 'retry-ok' jata hai (updated tokens ke saath) */
+};
