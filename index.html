@@ -410,11 +410,7 @@ refer:()=>`<div class="rt">${back()}<h2>Refer &amp; earn</h2></div>
  <div class="es"><div>${A('coin',52)}<span><small>Energy Earned</small><b>${ST.earned}</b></span></div><i></i>
  <div>${A('badge',48)}<span><small>Friends Joined</small><b>${ST.invited}</b></span></div></div>
  <div class="lk"><span>${refLink()}</span><button onclick="copyLink()">${A('copy',22)}</button></div>
- ${pbtn(A('share',22)+'Invite Friend','shareLink()','big')}</div>
-<div class="sh"><span class="st">${A('users',26)}Referral Missions</span><span class="vall">View All</span></div>
-${REF_REWARDS.map((m,i)=>{const done=ST.claimed['r'+i],rdy=!done&&ST.invited>=m.n;
- return `<div class="ms"><span class="mi">${A('invite',34)}</span><div class="mm"><b>${m.t}</b><div>${A('userplus',15)}${Math.min(ST.invited,m.n)}/${m.n}<span class="tag${done||rdy?' ok':''}">${done?'Done':rdy?'Ready':'Pending'}</span></div></div>
- ${rdy?pbtn('Claim',`claimRef(${i})`):`<span class="mr">+${m.r}${A('coin',26)}</span>`}</div>`}).join('')}`,
+ ${pbtn(A('share',22)+'Invite Friend','shareLink()','big')}</div>`,
 
 trophy:()=>`<div class="soon"><span>🏆</span><b>Leaderboard</b><small>Jald aa raha hai</small></div>`
 };
@@ -541,4 +537,5 @@ addEventListener('message',e=>{const d=e.data,f=document.querySelector('#gm ifra
  const g=curG;addCoins(g.coins);toast('+'+g.coins+' coins');closeGame()});
 
 </script>
-<script src="wallet.js"></script></body></html>
+<!-- ?v=2 : naya version load karne ke liye. Agli baar badlav karo to v=3, v=4 likho -->
+<script src="wallet.js?v=5"></script></body></html>
