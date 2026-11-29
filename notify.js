@@ -1,12 +1,15 @@
 /* =====================================================================
    Zygames - Notifications / Inbox / Reward Box / Support message
    index.html me wallet.js ke BAAD load hota hai:
-       <script src="notify.js?v=1"></script>
+       <script src="notify.js?v=2"></script>
    Firestore:
      notifs/{id}                 admin -> user ya 'all'  {to,title,body,reward,at}
      users/{uid}/nread/{id}      user ne padh liya
      users/{uid}/nclaims/{id}    reward claim ho gaya (sirf ek baar banta hai)
      messages/{id}               user -> admin message
+
+   FIX: pehle yahan "NB" naam tha, jo index.html ke "const NB" se takraata tha
+        (SyntaxError -> poori file band). Ab NBC use hota hai.
    ===================================================================== */
 
 document.head.insertAdjacentHTML('beforeend', `<style>
@@ -69,7 +72,8 @@ textarea.inp{resize:none;line-height:1.4}
 </style>`);
 
 /* ---------- state ---------- */
-let NA = [], NB = [], READ = {}, CLAIMED = {}, NOTIFS = [];
+/* NOTE: NB ka naam NBC kiya (index.html me const NB already hai) */
+let NA = [], NBC = [], READ = {}, CLAIMED = {}, NOTIFS = [];
 let ntab = 'inbox', nInit = false, nDone = false, nSeen = {}, claimBusy = false;
 const NL = { a: 0, b: 0, r: 0, c: 0 };
 
@@ -116,16 +120,20 @@ function startNotif() {
   nInit = true;
   const u = DB.collection('users').doc(UID);
   const ok = (k, fn) => s => { fn(s); NL[k] = 1; mergeN(); };
-  const bad = k => e => { console.warn('notif', k, e); NL[k] = 1; mergeN(); };
+  const bad = k => e => {
+    console.warn('notif', k, e);
+    toast('Notif error: ' + (e && e.code ? e.code : k));   /* permission-denied yahin dikhega */
+    NL[k] = 1; mergeN();
+  };
   const docs = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
   DB.collection('notifs').where('to', '==', UID).onSnapshot(ok('a', s => { NA = docs(s); }), bad('a'));
-  DB.collection('notifs').where('to', '==', 'all').onSnapshot(ok('b', s => { NB = docs(s); }), bad('b'));
+  DB.collection('notifs').where('to', '==', 'all').onSnapshot(ok('b', s => { NBC = docs(s); }), bad('b'));
   u.collection('nread').onSnapshot(ok('r', s => { READ = {}; s.docs.forEach(d => { READ[d.id] = 1; }); }), bad('r'));
   u.collection('nclaims').onSnapshot(ok('c', s => { CLAIMED = {}; s.docs.forEach(d => { CLAIMED[d.id] = 1; }); }), bad('c'));
 }
 function mergeN() {
   const m = {};
-  NA.concat(NB).forEach(n => { m[n.id] = n; });
+  NA.concat(NBC).forEach(n => { m[n.id] = n; });
   NOTIFS = Object.values(m).sort((a, b) => (b.at || 0) - (a.at || 0));
   if (!(NL.a && NL.b && NL.r && NL.c)) return;
   if (!nDone) {                                   /* pehli baar: purane sab "dekhe hue" maan lo, unclaimed reward popup dikhao */
