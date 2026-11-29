@@ -1,6 +1,7 @@
 /* =====================================================================
-   Zygames - Wallet, Withdrawal, Convert, Game Token aur Ads
+   Zygames - Wallet, Withdrawal, Convert, Game Token, Ads + REAL REFERRAL
    index.html ke main <script> ke BAAD load hota hai.
+   (Ye poori file purani wallet.js ki jagah rakho. referral.js ki ab zarurat nahi.)
    ===================================================================== */
 
 /* ================= SETTINGS (yahan se badlo) ================= */
@@ -14,6 +15,10 @@ const WIN_COINS    = { easy: 2, medium: 3, hard: 4 };  /* games.js me level:'eas
 let MIN_PLAY_SEC = 10;           /* isse jaldi "win" aaye to reward nahi */
 let MAX_TOKEN_ADS = 30;          /* ek din me maximum token ads */
 const AD_DEMO      = true;         /* true = nakli test ad (kamai ₹0) */
+const BOT_LINK     = 'https://t.me/Zygames_bot';   /* BotFather me Mini App "Main App" set hona chahiye */
+const REF_NEED_COINS = 200;      /* dost ko itne coin (games/spin se) collect karne padenge tab invite valid */
+const REF_PERCENT    = 4;        /* invite valid hone par inviter ko is % ka reward */
+const REF_BONUS      = Math.floor(REF_NEED_COINS * REF_PERCENT / 100);   /* 200 ka 4% = 8 coin */
 
 /* purane bade rewards ghata diye, warna loss hota */
 SPIN_PRIZES.splice(0, SPIN_PRIZES.length, 1, 0, 2, 3, 1, 5, 2, 1);
@@ -317,6 +322,7 @@ function flush() {
   if (!DB || !UID) return Promise.resolve();
   const data = { ...ST };
   delete data.banned; delete data.lastW;
+  delete data.invited;                       /* invited sirf referrals collection se aata hai, user doc me nahi likhna */
   const sent = {};
   BAL.forEach(k => {
     const d = (Number(ST[k]) || 0) - base[k];
@@ -448,6 +454,132 @@ startRedeemAnim = function () {
 };
 const baseAsk = askWithdraw;
 askWithdraw = function () { if (ST.banned) return toast('Account blocked'); baseAsk(); };
+
+/* =====================================================================
+   REAL REFERRAL SYSTEM (fake invites band)
+   - Link: https://t.me/Zygames_bot?startapp=ref_<TelegramID>
+   - Naya user inviter ke saath referrals/<invitee TG ID> me "pending" save hota hai
+   - Dost ki pehli game jeetne par "verified" => tabhi inviter ka count badhta hai
+   - Self-invite, duplicate invite, purana user, bot account: sab block
+   ===================================================================== */
+const myRefLink = () => TGU ? `${BOT_LINK}?startapp=ref_${TGU.id}` : BOT_LINK;
+
+/* refer page me naya Telegram link dikhao */
+const baseRefer = V.refer;
+V.refer = () => baseRefer().split(refLink()).join(TGU ? myRefLink() : 'Open from Telegram to get your link');
+
+copyLink = function () {
+  if (!TGU) return toast('Open the app from Telegram');
+  const l = myRefLink();
+  (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject())
+    .then(() => toast('Link copied'))
+    .catch(() => {
+      const t = document.createElement('textarea'); t.value = l; document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); toast('Link copied'); } catch (e) {} t.remove();
+    });
+};
+shareLink = function () {
+  if (!TGU) return toast('Open the app from Telegram');
+  const l = myRefLink(), txt = 'Join me on ' + APP_A + APP_B + ' and earn coins!';
+  const u = 'https://t.me/share/url?url=' + encodeURIComponent(l) + '&text=' + encodeURIComponent(txt);
+  if (TG && TG.openTelegramLink) TG.openTelegramLink(u);
+  else if (navigator.share) navigator.share({ title: APP_A + APP_B, text: txt, url: l }).catch(() => {});
+  else copyLink();
+};
+addInvite = function () {};            /* manual/fake invite add band */
+
+let refInit = false;
+async function initReferral() {
+  if (refInit || !DB || !UID || !TGU || TGU.is_bot) return;
+  refInit = true;
+  const me = String(TGU.id);
+  try {
+    const rref = DB.collection('referrals').doc(me);       /* doc id = invitee TG ID => ek user ka sirf ek inviter */
+    const sp = (TG.initDataUnsafe && TG.initDataUnsafe.start_param) || '';
+    const m = /^ref_(\d{4,15})$/.exec(sp);
+    const snap = await rref.get();
+    const isNew = !ST.joinedAt && !ST.earned && (Number(ST.coins) || 0) === 0;   /* purana user refer nahi ho sakta */
+    if (!snap.exists && m && m[1] !== me && isNew) {                              /* self-invite block */
+      await rref.set({ inviter: m[1], invitee: me, uid: UID, status: 'pending', at: Date.now(),
+        name: (tgName() || TGU.username || 'User').slice(0, 40) });
+    }
+    if (!ST.joinedAt) { ST.joinedAt = Date.now(); save(); }
+    await refreshInvited();
+  } catch (e) { refInit = false; console.warn('ref init', e); }
+}
+
+/* Dost (invitee) jab games/spin se REF_NEED_COINS coin collect kar le, tab invite "verified" hota hai */
+let refVerified = false;
+async function verifyReferral() {
+  if (refVerified || !DB || !TGU) return;
+  refVerified = true;
+  try {
+    const rref = DB.collection('referrals').doc(String(TGU.id));
+    const s = await rref.get();
+    if (s.exists && s.data().status === 'pending') {
+      await rref.update({ status: 'verified', verifiedAt: Date.now() });
+      toast('Invite complete! Your friend got reward');
+    }
+  } catch (e) { refVerified = false; console.warn('verify', e); }
+}
+
+/* sirf games/spin ke coins gine jate hain (ad task / streak ke nahi), taaki farming na ho */
+const bAddCoins = addCoins;
+let noLife = false;                       /* mission reward / invite bonus "life" me nahi ginte */
+const bClaim = claimRef;
+claimRef = function (i) { noLife = true; try { bClaim(i); } finally { noLife = false; } };
+addCoins = function (n) {
+  bAddCoins(n);
+  if (n > 0 && !noLife) {
+    ST.life = (Number(ST.life) || 0) + n; save();
+    if (ST.life >= REF_NEED_COINS) verifyReferral();
+  }
+};
+
+/* Inviter: verified invites ginta hai aur har naye verified invite par 4% (8 coin) ek baar deta hai */
+async function refreshInvited() {
+  if (!DB || !TGU) return;
+  try {
+    const q = await DB.collection('referrals').where('inviter', '==', String(TGU.id)).get();
+    FRIENDS = q.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.at || 0) - (a.at || 0));
+    const ok = FRIENDS.filter(f => f.status === 'verified');
+    ST.invited = ok.length;                       /* sirf verified (200 coin kamaye) dost */
+    ST.refPaid = ST.refPaid || {};
+    let fresh = 0;
+    ok.forEach(f => { if (!ST.refPaid[f.id]) { ST.refPaid[f.id] = 1; fresh++; } });
+    if (fresh) { addCoins0(fresh * REF_BONUS); ST.earned = (Number(ST.earned) || 0) + fresh * REF_BONUS; toast('Invite bonus +' + fresh * REF_BONUS + ' coins'); save(); }
+    if (cur === 'refer') go('refer');
+  } catch (e) { console.warn('count', e); }
+}
+/* bonus ko "life" me na ginne ke liye original addCoins */
+const addCoins0 = n => bAddCoins(n);
+
+/* Invite kiye hue doston ki list (naam + status) */
+let FRIENDS = [];
+const bRefer2 = () => {
+  const h = V.__refer0();
+  const k = h.indexOf('Referral Missions');          /* Referral Missions (0/1, 0/20, 0/50) wala hissa hata do */
+  return k < 0 ? h : h.slice(0, h.lastIndexOf('<div class="sh">', k));
+};
+V.__refer0 = V.refer;
+V.refer = () => bRefer2().replace('Invite friends, share your referral link, and earn coins whenever they join.',
+  `Share your link. When your friend collects ${REF_NEED_COINS} coins, you earn ${REF_PERCENT}% (${REF_BONUS} coins).`)
+  + `<div class="sh"><span class="st">${A('users', 26)}Invited Friends</span></div>
+<div class="wc">${FRIENDS.length ? FRIENDS.map(f => {
+    const ok = f.status === 'verified';
+    return `<div class="ln"><span>${esc(f.name || 'User')}<small>${ok ? 'Reward received' : 'Joined • needs ' + REF_NEED_COINS + ' coins'}</small></span><span class="${ok ? 'st-paid' : 'st-pending'}">${ok ? '✅ Done' : '⏳ Pending'}</span></div>`;
+  }).join('') : '<small>No friends yet</small>'}</div>`;
+
+/* purana (fake) invited count jo user document me save tha, hata do. Asli count referrals se aata hai */
+const bDaily = dailyCheck;
+dailyCheck = function () { ST.invited = 0; bDaily(); initReferral(); };
+
+const bGoRef = go;
+go = function (v) {
+  const moved = v !== cur;
+  bGoRef(v);
+  if (moved && v === 'refer') refreshInvited();
+};
 
 /* ================= TEZ START: pehle screen, phir Firebase ================= */
 let ready = false, connError = '', fbStarted = false;
