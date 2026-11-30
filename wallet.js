@@ -16,10 +16,9 @@ let MIN_PLAY_SEC = 10;           /* isse jaldi "win" aaye to reward nahi */
 let MAX_TOKEN_ADS = 30;          /* ek din me maximum token ads */
 const AD_DEMO      = true;         /* true = nakli test ad (kamai ₹0) */
 const BOT_LINK     = 'https://t.me/Zygames_bot';   /* BotFather me Mini App "Main App" set hona chahiye */
-const REF_NEED_COINS = 200;      /* dost ko itne coin (games/spin se) collect karne padenge tab invite valid. TEST: 10 kar do, baad me 200 */
+const REF_NEED_COINS = 200;      /* dost ko itne coin (games/spin se) collect karne padenge tab invite valid */
 const REF_PERCENT    = 4;        /* invite valid hone par inviter ko is % ka reward */
 const REF_BONUS      = Math.floor(REF_NEED_COINS * REF_PERCENT / 100);   /* 200 ka 4% = 8 coin */
-const REF_DEBUG      = true;     /* true = invite ki jaanch ka message screen par dikhta hai. Sab theek hone par false kar do */
 
 /* purane bade rewards ghata diye, warna loss hota */
 SPIN_PRIZES.splice(0, SPIN_PRIZES.length, 1, 0, 2, 3, 1, 5, 2, 1);
@@ -463,18 +462,8 @@ askWithdraw = function () { if (ST.banned) return toast('Account blocked'); base
    - Dost ki pehli game jeetne par "verified" => tabhi inviter ka count badhta hai
    - Self-invite, duplicate invite, purana user, bot account: sab block
    ===================================================================== */
-/* link me ab ref_ nahi, sirf ID */
-const myRefLink = () => TGU ? `${BOT_LINK}?startapp=${TGU.id}` : BOT_LINK;
-
-/* inviter ki ID kahin se bhi mil jaye: Telegram start_param, URL ka tgWebAppStartParam (query ya hash), ya ?ref= */
-function startParam() {
-  let h = '';
-  try { h = new URLSearchParams(location.hash.replace(/^#/, '')).get('tgWebAppStartParam') || ''; } catch (e) {}
-  const q = new URLSearchParams(location.search);
-  return (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || q.get('tgWebAppStartParam') || h || q.get('ref') || '';
-}
-/* jaanch ka message (REF_DEBUG=true ho tab hi). Loading screen hatne ke baad dikhta hai */
-const refDbg = msg => { if (REF_DEBUG) setTimeout(() => toast(msg), 4000); };
+/* CHANGE 1: link me ab ref_ nahi, sirf ID */
+const myRefLink = () => TGU ? `${BOT_LINK}?start=${TGU.id}` : BOT_LINK;
 
 /* refer page me naya Telegram link dikhao */
 const baseRefer = V.refer;
@@ -507,20 +496,18 @@ async function initReferral() {
   const me = String(TGU.id);
   try {
     const rref = DB.collection('referrals').doc(me);       /* doc id = invitee TG ID => ek user ka sirf ek inviter */
-    const sp = startParam();
-    /* naya link (6959062335) aur purana link (ref_6959062335) dono chalenge */
+    const sp = (TG.initDataUnsafe && TG.initDataUnsafe.start_param) || '';
+    /* CHANGE 2: naya link (6959062335) aur purana link (ref_6959062335) dono chalenge */
     const m = /^(?:ref_)?(\d{4,15})$/.exec(sp);
     const snap = await rref.get();
     const isNew = !ST.joinedAt && !ST.earned && (Number(ST.coins) || 0) === 0;   /* purana user refer nahi ho sakta */
-    refDbg('ref: sp=' + (sp || 'EMPTY') + ' new=' + isNew + ' doc=' + snap.exists);
     if (!snap.exists && m && m[1] !== me && isNew) {                              /* self-invite block */
       await rref.set({ inviter: m[1], invitee: me, uid: UID, status: 'pending', at: Date.now(),
         name: (tgName() || TGU.username || 'User').slice(0, 40) });
-      refDbg('ref: invite saved');
     }
     if (!ST.joinedAt) { ST.joinedAt = Date.now(); save(); }
     await refreshInvited();
-  } catch (e) { refInit = false; console.warn('ref init', e); refDbg('ref error: ' + (e.code || e.message)); }
+  } catch (e) { refInit = false; console.warn('ref init', e); }
 }
 
 /* Dost (invitee) jab games/spin se REF_NEED_COINS coin collect kar le, tab invite "verified" hota hai */
@@ -564,7 +551,7 @@ async function refreshInvited() {
     ok.forEach(f => { if (!ST.refPaid[f.id]) { ST.refPaid[f.id] = 1; fresh++; } });
     if (fresh) { addCoins0(fresh * REF_BONUS); ST.earned = (Number(ST.earned) || 0) + fresh * REF_BONUS; toast('Invite bonus +' + fresh * REF_BONUS + ' coins'); save(); }
     if (cur === 'refer') go('refer');
-  } catch (e) { console.warn('count', e); refDbg('count error: ' + (e.code || e.message)); }
+  } catch (e) { console.warn('count', e); }
 }
 /* bonus ko "life" me na ginne ke liye original addCoins */
 const addCoins0 = n => bAddCoins(n);
