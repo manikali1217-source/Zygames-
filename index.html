@@ -287,6 +287,8 @@ nav button.on svg{animation:nbn .55s ease}
 <script>
 /* ================= SETTINGS (yahan se badlo) ================= */
 let APP_A='Zy', APP_B='games';          /* app ka naam: gold + white hissa */
+const BOT_USER='Zygames_bot';           /* bot ka username (@ ke bina) */
+const REF_BONUS=500;                    /* referrer ko har naye dost par milne wale coins */
 const REF_REWARDS=[{n:1,r:500,t:'Invite 1 friend'},{n:20,r:2000,t:'Invite 20 friends'},{n:50,r:5000,t:'Invite 50 friends'}];
 const SPIN_PRIZES=[10,0,20,50,5,100,15,30];  /* 8 slice, ek din me 1 spin */
 
@@ -336,7 +338,7 @@ const firebaseConfig={
   measurementId:"G-FVPQ955TGT"
 };
 let DB=null,UID=null,_st=null;
-let ST={coins:48,gems:0,invited:0,claimed:{},spin:'',earned:0,streak:0,lastDay:'',code:Math.random().toString(36).slice(2,8).toUpperCase()};
+let ST={coins:48,gems:0,tokens:0,invited:0,claimed:{},spin:'',earned:0,streak:0,lastDay:'',code:Math.random().toString(36).slice(2,8).toUpperCase()};
 /* ================= TELEGRAM WEBAPP SDK ================= */
 const TG=window.Telegram&&Telegram.WebApp;
 let TGU=null;
@@ -351,6 +353,19 @@ const avatar=()=>ST.photo?`<img class="pi" src="${esc(ST.photo)}" alt="" referre
 /* save() ab Firestore me users/<uid> document me likhta hai (0.4s ruk ke, bar-bar na likhe) */
 function save(){if(!DB||!UID)return;clearTimeout(_st);
  _st=setTimeout(()=>DB.collection('users').doc(UID).set(ST,{merge:true}).catch(e=>console.warn('save fail',e)),400)}
+
+/* ===== REFERRAL: bot ?ref=<referrer id> bhejta hai, yahan padh ke referrer ko reward dete hain ===== */
+async function handleRef(){
+ try{
+  const ref=new URLSearchParams(location.search).get('ref');
+  if(!ref||!DB||!TGU||ST.refBy||String(ref)===String(TGU.id))return;  /* ek hi baar, apna link nahi */
+  ST.refBy=ref;save();
+  const q=await DB.collection('users').where('tgId','==',Number(ref)).limit(1).get();
+  if(q.empty)return;
+  const inc=firebase.firestore.FieldValue.increment;
+  await q.docs[0].ref.update({invited:inc(1),earned:inc(REF_BONUS),coins:inc(REF_BONUS)});
+ }catch(e){console.warn('ref fail',e)}
+}
 
 /* boot: loading screen kam se kam 2.2 sec dikhta hai, phir data ready hote hi fade-out */
 async function boot(){
@@ -367,7 +382,7 @@ async function boot(){
   const ref=DB.collection('users').doc(UID),snap=await ref.get();
   if(snap.exists)Object.assign(ST,snap.data());else await ref.set(ST);
  }catch(e){console.warn(e);setTimeout(()=>toast('Offline: data not saved'),300)}
- if(TGU){ST.name=tgName();ST.photo=TGU.photo_url||'';ST.tgId=TGU.id;save()}
+ if(TGU){ST.name=tgName();ST.photo=TGU.photo_url||'';ST.tgId=TGU.id;save();await handleRef()}
  dailyCheck();go('home');
  const wait=Math.max(0,3400-(performance.now()-(window.__ld0||t0)));
  setTimeout(()=>{const l=$('ld');if(l){l.classList.add('out');setTimeout(()=>l.remove(),600)}},wait);
@@ -375,7 +390,8 @@ async function boot(){
 function refresh(){document.querySelectorAll('.vc').forEach(e=>e.textContent=ST.coins);document.querySelectorAll('.vg').forEach(e=>e.textContent=ST.gems)}
 function addCoins(n){ST.coins+=n;save();refresh()}
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;$('app').appendChild(t);setTimeout(()=>t.remove(),2000)}
-const refLink=()=>(location.protocol==='file:'?'https://example.com/':location.origin+location.pathname)+'?ref='+ST.code;
+/* Invite link: https://t.me/Zygames_bot?start=<user ki Telegram ID>  (Telegram ke bahar khulne par code use hota hai) */
+const refLink=()=>'https://t.me/'+BOT_USER+'?start='+(ST.tgId||ST.code);
 
 /* ================= PIECES ================= */
 const pills=()=>`<div class="cur"><span class="ci">${A('coin',30)}</span><b class="vc">${ST.coins}</b><i class="pl">+</i></div><div class="cur"><span class="ci">${A('gem',30)}</span><b class="vg">${ST.gems}</b><i class="pl">+</i></div>`;
