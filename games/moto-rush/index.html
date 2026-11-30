@@ -36,7 +36,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 #mute{position:absolute;left:10px;top:10px;width:38px;height:38px;border-radius:50%;border:1px solid #5a43c8;background:rgba(20,17,58,.8);color:#fff;font-size:18px;z-index:6}
 </style></head><body>
 <canvas id="c"></canvas><canvas id="c3"></canvas><canvas id="fx"></canvas>
-<div id="tip"><span>◀ BRAKE</span><span>GAS ▶</span></div><div id="pop"></div>
+<div id="pop"></div>
 <div class="hud2">
  <div class="fbar"><svg viewBox="0 0 32 32"><rect x="6" y="3" width="3" height="26" rx="1.5" fill="#d9d9d9" stroke="#222"/><path d="M9 4h17l-4 6 4 6H9z" fill="#e8322b" stroke="#222" stroke-width="1.4" stroke-linejoin="round"/></svg><div class="fb"><i id="pg"></i></div></div>
  <div class="sc" id="ds">0 m</div>
@@ -66,7 +66,7 @@ addEventListener('resize',rs);rs();
 /* ================= SETTINGS ================= */
 const FINISH=9000, R=11, HB=22;               /* FINISH = kitni door tak jaana hai */
 const BIKE_FILE='bike.glb';                   /* 3D bike model */
-const BG_FILE='background.png';               /* background image */
+const BG_FILE='https://i.ibb.co/6ckW1gmf/d813c674-4195-421e-b3ac-105a2b70ce99.png';   /* background image (apne server par rakho to yahan 'background.png' likho) */
 const BG_ANCHOR=1;                            /* 1 = image ka neeche ka hissa dikhe (pahad/ped), 0 = upar ka hissa (aasman/chand) */
 const BIKE_LEN=2*HB+2*R+16;                   /* bike ki screen par lambai (bada/chhota karna ho to badlo) */
 const FLIP=false;                             /* bike ulti taraf dikhe to true */
@@ -172,7 +172,7 @@ var BK=null,rend=null,scn=null,cam3=null,wheels=[],RD=null,CH=null,CMIX=null,crI
 const CR={a:{x:0,y:0,px:0,py:0},b:{x:0,y:0,px:0,py:0}};
 function rs3(){if(!rend)return;rend.setPixelRatio(Math.min(devicePixelRatio||1,2));rend.setSize(W,H,false);
  cam3.right=W;cam3.bottom=-H;cam3.updateProjectionMatrix()}
-let _stT=0;function note(t,good){const d=document.getElementById('st');d.textContent=t;d.className=good?'good':'';d.style.display='block';clearTimeout(_stT);_stT=setTimeout(()=>d.style.display='none',good?3500:9000)}
+function note(t){console.warn(t)}   /* error ab screen par nahi dikhte, sirf console me */
 const noCull=o=>o.traverse(m=>{m.frustumCulled=false});
 function dbg(t){if(!DEBUG)return;const d=document.getElementById('dbg');d.style.display='block';d.textContent+=t+'\n'}
 function buildRider(){
@@ -355,7 +355,7 @@ addEventListener('message',e=>{
 const el=id=>document.getElementById(id);
 function show(title,text,btn,fn,lose){
  el('ov').className='ov'+(lose?' lose':'');el('ov').style.display='flex';
- el('t').textContent=title;el('s').textContent=text;
+ el('t').textContent=title;el('s').textContent=text;el('s').style.display=text?'':'none';
  const bt=el('b');bt.style.display=btn?'':'none';bt.disabled=false;bt.textContent=btn||'';bt.onclick=fn||null;
 }
 function loseScreen(){
@@ -528,7 +528,7 @@ function loop(now){
  shx=(Math.random()-.5)*shk;shy=(Math.random()-.5)*shk;
  draw();render3(n);drawFx();requestAnimationFrame(loop)}
 reset();over=true;init3();loop();
-show('MOTO RUSH','Screen ka daayan hissa dabao = GAS, baayan = BRAKE. Upar swipe = JUMP. Hawa me GAS/BRAKE se flip karo!','START',start);
+show('MOTO RUSH','','START',start);
 
 /* ================= CONTROLS ================= */
 const touch=new Map();
