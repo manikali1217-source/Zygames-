@@ -1,6 +1,6 @@
 /* =====================================================================
    Zygames - Wallet, Withdrawal, Convert, Game Token, Ads + REAL REFERRAL
-   index.html ke main <script> ke BAAD load hota hai.
+   Ye file index.html ke main script ke baad load hoti hai.
    (Ye poori file purani wallet.js ki jagah rakho. referral.js ki ab zarurat nahi.)
    ===================================================================== */
 
@@ -469,8 +469,8 @@ askWithdraw = function () { if (ST.banned) return toast('Account blocked'); base
 
 /* =====================================================================
    REAL REFERRAL SYSTEM (fake invites band)
-   - Link: https://t.me/Zygames_bot?start=<TelegramID>
-   - Naya user inviter ke saath referrals/<invitee TG ID> me "pending" save hota hai
+   - Link: https://t.me/Zygames_bot?start=TELEGRAM_ID
+   - Naya user inviter ke saath referrals/INVITEE_TG_ID me "pending" save hota hai
    - Dost ke REF_NEED_COINS coin collect karne par "verified" => tabhi inviter ka count badhta hai
    - Self-invite, duplicate invite, purana user, bot account: sab block
    ===================================================================== */
