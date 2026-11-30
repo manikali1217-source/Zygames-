@@ -463,7 +463,7 @@ askWithdraw = function () { if (ST.banned) return toast('Account blocked'); base
    - Self-invite, duplicate invite, purana user, bot account: sab block
    ===================================================================== */
 /* CHANGE 1: link me ab ref_ nahi, sirf ID */
-const myRefLink = () => TGU ? `${BOT_LINK}?startapp=${TGU.id}` : BOT_LINK;
+const myRefLink = () => TGU ? `${BOT_LINK}?start=${TGU.id}` : BOT_LINK;
 
 /* refer page me naya Telegram link dikhao */
 const baseRefer = V.refer;
