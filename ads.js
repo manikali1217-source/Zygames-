@@ -1,12 +1,12 @@
 /* =====================================================================
    Zygames - ADS (AdsGram + Monetag)
    index.html me wallet.js (aur notify.js) ke BAAD load karo:
-     <script src="ads.js?v=1"></script>
+     <script src="ads.js?v=2"></script>
    ===================================================================== */
 
 /* ================= SETTINGS ================= */
-const AG_COIN  = '62552';     /* Coin Task  (AdsGram rewarded) */
-const AG_TOKEN = '62553';     /* Token Task (AdsGram rewarded) */
+const AG_COIN  = 'int-62552';     /* Coin Task  (AdsGram interstitial block, isliye int- prefix) */
+const AG_TOKEN = '62553';         /* Token Task (AdsGram rewarded) */
 const AG_TASK  = 'task-62554';    /* Gem Task   (AdsGram Task format) */
 const AG_WIN   = 'int-62556';     /* game win ad (AdsGram) */
 
@@ -42,9 +42,9 @@ adsgram-task{display:block;margin-top:calc(8*var(--u))}
 .gt{margin:calc(4*var(--u)) 0 calc(10*var(--u));padding:calc(10*var(--u));border-radius:calc(14*var(--u));background:#1b1847;border:1px solid #372c85}
 </style>`);
 
-/* ================= ADSGRAM (rewarded) ================= */
+/* ================= ADSGRAM (rewarded / interstitial) ================= */
 const AGC = {};
-/* Reward block = sirf number (62552). Interstitial block = "int-" prefix (int-62552).
+/* Reward block = sirf number (62553). Interstitial block = "int-" prefix (int-62552).
    Galat prefix ka error aaye to code khud doosra try karta hai aur sahi wala yaad rakhta hai. */
 const AGK = 'ag_ids';
 let AGM = {}; try { AGM = JSON.parse(localStorage.getItem(AGK)) || {}; } catch (e) {}
