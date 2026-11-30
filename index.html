@@ -287,7 +287,6 @@ nav button.on svg{animation:nbn .55s ease}
 <script>
 /* ================= SETTINGS (yahan se badlo) ================= */
 let APP_A='Zy', APP_B='games';          /* app ka naam: gold + white hissa */
-const BOT_USER='Zygames_bot';           /* bot ka username (@ ke bina) */
 const REF_REWARDS=[{n:1,r:500,t:'Invite 1 friend'},{n:20,r:2000,t:'Invite 20 friends'},{n:50,r:5000,t:'Invite 50 friends'}];
 const SPIN_PRIZES=[10,0,20,50,5,100,15,30];  /* 8 slice, ek din me 1 spin */
 
@@ -337,7 +336,7 @@ const firebaseConfig={
   measurementId:"G-FVPQ955TGT"
 };
 let DB=null,UID=null,_st=null;
-let ST={coins:48,gems:0,tokens:0,invited:0,claimed:{},spin:'',earned:0,streak:0,lastDay:'',code:Math.random().toString(36).slice(2,8).toUpperCase()};
+let ST={coins:48,gems:0,invited:0,claimed:{},spin:'',earned:0,streak:0,lastDay:'',code:Math.random().toString(36).slice(2,8).toUpperCase()};
 /* ================= TELEGRAM WEBAPP SDK ================= */
 const TG=window.Telegram&&Telegram.WebApp;
 let TGU=null;
@@ -376,8 +375,7 @@ async function boot(){
 function refresh(){document.querySelectorAll('.vc').forEach(e=>e.textContent=ST.coins);document.querySelectorAll('.vg').forEach(e=>e.textContent=ST.gems)}
 function addCoins(n){ST.coins+=n;save();refresh()}
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;$('app').appendChild(t);setTimeout(()=>t.remove(),2000)}
-/* Invite link: https://t.me/Zygames_bot?start=<user ki Telegram ID>  (Telegram ke bahar khulne par code use hota hai) */
-const refLink=()=>'https://t.me/'+BOT_USER+'?start='+(ST.tgId||ST.code);
+const refLink=()=>(location.protocol==='file:'?'https://example.com/':location.origin+location.pathname)+'?ref='+ST.code;
 
 /* ================= PIECES ================= */
 const pills=()=>`<div class="cur"><span class="ci">${A('coin',30)}</span><b class="vc">${ST.coins}</b><i class="pl">+</i></div><div class="cur"><span class="ci">${A('gem',30)}</span><b class="vg">${ST.gems}</b><i class="pl">+</i></div>`;
@@ -543,7 +541,7 @@ addEventListener('message',e=>{const d=e.data,f=document.querySelector('#gm ifra
 
 </script>
 <!-- ?v=2 : naya version load karne ke liye. Agli baar badlav karo to v=3, v=4 likho -->
-<script src="wallet.js?v=7"></script>
+<script src="wallet.js?v=6"></script>
 <script src="notify.js?v=2"></script>
 <!-- ADS (AdsGram + Monetag): wallet.js ke BAAD load hona zaroori hai -->
 <script src="ads.js?v=1"></script>
