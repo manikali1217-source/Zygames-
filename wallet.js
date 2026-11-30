@@ -1,6 +1,6 @@
 /* =====================================================================
    Zygames - Wallet, Withdrawal, Convert, Game Token, Ads + REAL REFERRAL
-   index.html ke main <script> ke BAAD load hota hai.
+   Ye file index.html ke main script ke baad load hoti hai.
    (Ye poori file purani wallet.js ki jagah rakho. referral.js ki ab zarurat nahi.)
    ===================================================================== */
 
@@ -12,6 +12,7 @@ let MIN_INR      = 10;           /* UPI / Bank minimum */
 let MIN_USDT_INR = 500;          /* USDT minimum: network fee zyada hoti hai */
 let USDT_RATE    = 98;           /* 1 USDT = ₹98 (aap set karo, margin ke saath) */
 const WIN_COINS    = { easy: 2, medium: 3, hard: 4 };  /* games.js me level:'easy' likho */
+const WIN_GEMS     = { easy: 0, medium: 0, hard: 0 };  /* game jeetne par gems (admin se set hota hai) */
 let MIN_PLAY_SEC = 10;           /* isse jaldi "win" aaye to reward nahi */
 let MAX_TOKEN_ADS = 30;          /* ek din me maximum token ads */
 const AD_DEMO      = true;         /* true = nakli test ad (kamai ₹0) */
@@ -29,7 +30,15 @@ const QUEST_COINS = { q1: 10, q2: 20, q4: 5 };
 /* naye user ke default */
 Object.assign(ST, { coins: 0, xp: 0, tokens: 0, adDay: '', adCount: 0 });
 const lvlOf = g => WIN_COINS[g.level] ? g.level : 'easy';
-LIST.forEach(g => { g.coins = WIN_COINS[lvlOf(g)]; });
+
+/* har game ka reward: game ka apna winC / winG ho to wo, warna level wala */
+function setRewards() {
+  LIST.forEach(g => {
+    g.coins = (g.winC != null && g.winC !== '' && Number(g.winC) >= 0) ? Number(g.winC) : WIN_COINS[lvlOf(g)];
+    g.gems  = (g.winG != null && g.winG !== '' && Number(g.winG) >= 0) ? Number(g.winG) : (WIN_GEMS[lvlOf(g)] || 0);
+  });
+}
+setRewards();
 
 /* ================= STYLE ================= */
 document.head.insertAdjacentHTML('beforeend', `<style>
@@ -95,7 +104,7 @@ function play(id) {
   if (!g || live || adBusy) return;
   live = { g, t: Date.now() };
   const o = document.createElement('div'); o.id = 'gm'; o.className = 'gmo';
-  o.innerHTML = `<div class="gb"><button class="bk" onclick="closeGame()">${A('back', 18)}</button><span>${g.name}</span><span style="margin-left:auto">Win: +${g.coins} coin</span></div><iframe src="${g.url}${g.url.includes('?') ? '&' : '?'}tokens=${ST.tokens}" allow="autoplay;fullscreen"></iframe>`;
+  o.innerHTML = `<div class="gb"><button class="bk" onclick="closeGame()">${A('back', 18)}</button><span>${g.name}</span><span style="margin-left:auto">Win: +${g.coins} coin${g.gems ? ' +' + g.gems + ' gem' : ''}</span></div><iframe src="${g.url}${g.url.includes('?') ? '&' : '?'}tokens=${ST.tokens}" allow="autoplay;fullscreen"></iframe>`;
   $('app').appendChild(o);
 }
 function endGame(won) {
@@ -105,7 +114,9 @@ function endGame(won) {
   go(cur);
   if (!won) return;
   if (Date.now() - t < MIN_PLAY_SEC * 1000) return toast('Too fast: no reward');
-  addCoins(g.coins); toast('+' + g.coins + ' coins');
+  if (g.coins) addCoins(g.coins);
+  if (g.gems) { ST.gems = (Number(ST.gems) || 0) + g.gems; save(); refresh(); }
+  toast((g.coins ? '+' + g.coins + ' coins' : '') + (g.coins && g.gems ? '  ' : '') + (g.gems ? '+' + g.gems + ' gems' : ''));
 }
 function closeGame() { endGame(false); }   /* beech me chhodna = haar */
 /* haar ke baad game ke andar hi dobara khelna (ab free) */
@@ -380,12 +391,13 @@ function applyCfg(c) {
   MIN_PLAY_SEC = num(c.minPlaySec, MIN_PLAY_SEC); MAX_TOKEN_ADS = num(c.maxTokenAds, MAX_TOKEN_ADS);
   STREAK_COINS = num(c.streakCoins, STREAK_COINS);
   Object.assign(WIN_COINS, c.winCoins);
+  Object.assign(WIN_GEMS, c.winGems);
   /* app ka naam ab sirf index.html (APP_A / APP_B) se aata hai, admin config se nahi */
   if (c.spin && c.spin.length === 8) SPIN_PRIZES.splice(0, 8, ...c.spin);
   (c.refs || []).forEach((r, i) => { if (REF_REWARDS[i]) Object.assign(REF_REWARDS[i], { n: r.n, r: r.r, t: `Invite ${r.n} friends` }); });
   (c.tasks || []).forEach((t, i) => { if (TASKS[i]) { TASKS[i].ads = t.ads || TASKS[i].ads; TASKS[i].n = num(t.n, TASKS[i].n); } });
   if (c.games && c.games.length) LIST.splice(0, LIST.length, ...c.games.filter(g => !g.off).map(g => ({ ...g, thumb: g.image || '', url: gameUrl(g) })));
-  LIST.forEach(g => { g.coins = WIN_COINS[lvlOf(g)]; });
+  setRewards();
   setLoadBg(c.loadBg);
   if (c.banner) document.head.insertAdjacentHTML('beforeend', `<style>.bn{background:url("${encodeURI(c.banner)}") center/cover no-repeat}.bn .fox{display:none}</style>`);
 }
@@ -457,12 +469,11 @@ askWithdraw = function () { if (ST.banned) return toast('Account blocked'); base
 
 /* =====================================================================
    REAL REFERRAL SYSTEM (fake invites band)
-   - Link: https://t.me/Zygames_bot?startapp=<TelegramID>      (ref_ hata diya)
-   - Naya user inviter ke saath referrals/<invitee TG ID> me "pending" save hota hai
-   - Dost ki pehli game jeetne par "verified" => tabhi inviter ka count badhta hai
+   - Link: https://t.me/Zygames_bot?start=TELEGRAM_ID
+   - Naya user inviter ke saath referrals/INVITEE_TG_ID me "pending" save hota hai
+   - Dost ke REF_NEED_COINS coin collect karne par "verified" => tabhi inviter ka count badhta hai
    - Self-invite, duplicate invite, purana user, bot account: sab block
    ===================================================================== */
-/* CHANGE 1: link me ab ref_ nahi, sirf ID */
 const myRefLink = () => TGU ? `${BOT_LINK}?start=${TGU.id}` : BOT_LINK;
 
 /* refer page me naya Telegram link dikhao */
@@ -497,7 +508,7 @@ async function initReferral() {
   try {
     const rref = DB.collection('referrals').doc(me);       /* doc id = invitee TG ID => ek user ka sirf ek inviter */
     const sp = (TG.initDataUnsafe && TG.initDataUnsafe.start_param) || '';
-    /* CHANGE 2: naya link (6959062335) aur purana link (ref_6959062335) dono chalenge */
+    /* naya link (6959062335) aur purana link (ref_6959062335) dono chalenge */
     const m = /^(?:ref_)?(\d{4,15})$/.exec(sp);
     const snap = await rref.get();
     const isNew = !ST.joinedAt && !ST.earned && (Number(ST.coins) || 0) === 0;   /* purana user refer nahi ho sakta */
