@@ -29,7 +29,12 @@ const QUEST_COINS = { q1: 10, q2: 20, q4: 5 };
 /* naye user ke default */
 Object.assign(ST, { coins: 0, xp: 0, tokens: 0, adDay: '', adCount: 0 });
 const lvlOf = g => WIN_COINS[g.level] ? g.level : 'easy';
-LIST.forEach(g => { g.coins = WIN_COINS[lvlOf(g)]; });
+/* game jeetne par reward: admin me Win coins (rc) khali ho to level wala coin, Win gems (rg) default 0 */
+const applyReward = g => {
+  g.coins = (g.rc != null && g.rc !== '') ? Number(g.rc) : WIN_COINS[lvlOf(g)];
+  g.gems  = Number(g.rg) || 0;
+};
+LIST.forEach(applyReward);
 
 /* ================= STYLE ================= */
 document.head.insertAdjacentHTML('beforeend', `<style>
@@ -95,7 +100,7 @@ function play(id) {
   if (!g || live || adBusy) return;
   live = { g, t: Date.now() };
   const o = document.createElement('div'); o.id = 'gm'; o.className = 'gmo';
-  o.innerHTML = `<div class="gb"><button class="bk" onclick="closeGame()">${A('back', 18)}</button><span>${g.name}</span><span style="margin-left:auto">Win: +${g.coins} coin</span></div><iframe src="${g.url}${g.url.includes('?') ? '&' : '?'}tokens=${ST.tokens}" allow="autoplay;fullscreen"></iframe>`;
+  o.innerHTML = `<div class="gb"><button class="bk" onclick="closeGame()">${A('back', 18)}</button><span>${g.name}</span><span style="margin-left:auto;display:flex;align-items:center;gap:6px">Win: +${g.coins} ${A('coin', 16)}${g.gems ? ` +${g.gems} ${A('gem', 16)}` : ''}</span></div><iframe src="${g.url}${g.url.includes('?') ? '&' : '?'}tokens=${ST.tokens}" allow="autoplay;fullscreen"></iframe>`;
   $('app').appendChild(o);
 }
 function endGame(won) {
@@ -105,7 +110,9 @@ function endGame(won) {
   go(cur);
   if (!won) return;
   if (Date.now() - t < MIN_PLAY_SEC * 1000) return toast('Too fast: no reward');
-  addCoins(g.coins); toast('+' + g.coins + ' coins');
+  addCoins(g.coins);
+  if (g.gems) { ST.gems = (Number(ST.gems) || 0) + g.gems; save(); refresh(); }
+  toast('+' + g.coins + ' coins' + (g.gems ? ' +' + g.gems + ' gems' : ''));
 }
 function closeGame() { endGame(false); }   /* beech me chhodna = haar */
 /* haar ke baad game ke andar hi dobara khelna (ab free) */
@@ -385,7 +392,7 @@ function applyCfg(c) {
   (c.refs || []).forEach((r, i) => { if (REF_REWARDS[i]) Object.assign(REF_REWARDS[i], { n: r.n, r: r.r, t: `Invite ${r.n} friends` }); });
   (c.tasks || []).forEach((t, i) => { if (TASKS[i]) { TASKS[i].ads = t.ads || TASKS[i].ads; TASKS[i].n = num(t.n, TASKS[i].n); } });
   if (c.games && c.games.length) LIST.splice(0, LIST.length, ...c.games.filter(g => !g.off).map(g => ({ ...g, thumb: g.image || '', url: gameUrl(g) })));
-  LIST.forEach(g => { g.coins = WIN_COINS[lvlOf(g)]; });
+  LIST.forEach(applyReward);
   setLoadBg(c.loadBg);
   if (c.banner) document.head.insertAdjacentHTML('beforeend', `<style>.bn{background:url("${encodeURI(c.banner)}") center/cover no-repeat}.bn .fox{display:none}</style>`);
 }
