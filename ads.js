@@ -1,5 +1,5 @@
 /* =====================================================================
-   Zygames - ADS (AdsGram + Monetag)
+   Zygames - ADS (AdsGram + Monetag + RichAds)
    index.html me wallet.js (aur notify.js) ke BAAD load karo:
      <script src="ads.js?v=2"></script>
    ===================================================================== */
@@ -13,9 +13,9 @@ const AG_WIN   = 'int-62556';     /* game win ad (AdsGram) */
 const COIN_AD_REWARD   = 5;       /* 1 ad = kitne coin */
 const TOKEN_AD_REWARD  = 10;      /* 1 ad = kitne game token */
 const TOKEN_ADS_BATCH  = 5;       /* itne ads ke baad cooldown */
-const GEM_TASKS_BATCH  = 10;      /* itne tasks complete = reward */
-const GEM_REWARD       = 30;      /* 10 tasks = 30 gem */
-const GEM_TOKEN_REWARD = 10;      /* 10 tasks = 10 game token */
+const GEM_TASKS_BATCH  = 3;       /* itne tasks complete = reward (pehle 10 tha) */
+const GEM_REWARD       = 30;      /* 3 tasks = 30 gem */
+const GEM_TOKEN_REWARD = 10;      /* 3 tasks = 10 game token */
 const SURVEY_ADS       = 2;       /* Monetag in-app: kitne ads */
 const SURVEY_MIN_SEC   = 10;      /* isse kam time me wapas aaya to reward nahi */
 const SURVEY_COINS     = 10;      /* har valid ad par coin */
@@ -41,6 +41,34 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 adsgram-task{display:block;margin-top:calc(8*var(--u))}
 .gt{margin:calc(4*var(--u)) 0 calc(10*var(--u));padding:calc(10*var(--u));border-radius:calc(14*var(--u));background:#1b1847;border:1px solid #372c85}
 </style>`);
+
+/* ================= RICHADS (Telegram SDK) =================
+   SDK index.html me load hota hai aur wahin initialize hota hai (pubId 997172, appId 9762).
+   Yahan sirf ad dikhane ke functions hain. Har call try/catch me hai, taaki RichAds na chale to app na ruke. */
+const RA_GAP = 45e3;                 /* do RichAds ke beech kam se kam itna gap (ms) */
+let raLast = 0;
+function raCtl() { return window.TelegramAdsController || null; }
+function raCall(name) {
+  const c = raCtl();
+  if (!c || typeof c[name] !== 'function') return false;
+  try { c[name](); return true; } catch (e) { console.warn('richads ' + name, e); return false; }
+}
+/* kind: 'banner' | 'video' | 'push' */
+function showRich(kind) {
+  if (Date.now() - raLast < RA_GAP) return false;
+  const fn = kind === 'video' ? 'triggerInterstitialVideo' : kind === 'push' ? 'triggerNativeNotification' : 'triggerInterstitialBanner';
+  const ok = raCall(fn);
+  if (ok) raLast = Date.now();
+  return ok;
+}
+/* app khulne ke kuch der baad ek halka push-style RichAds (har session me ek baar) */
+let raBoot = false;
+function richBoot() {
+  if (raBoot || !raCtl()) return;
+  raBoot = true;
+  setTimeout(() => showRich('push'), 8000);
+}
+setTimeout(richBoot, 1500);
 
 /* ================= ADSGRAM (rewarded / interstitial) ================= */
 const AGC = {};
@@ -91,6 +119,7 @@ doTask = gate(async function (id) {
     if (ST.tkN >= TOKEN_ADS_BATCH) { ST.tkN = 0; setCd('token'); }
   }
   save(); rf(); rerenderTrophy();
+  setTimeout(() => showRich('banner'), 1200);    /* task ke baad RichAds bhi */
 });
 getToken = function () { return doTask('token'); };
 
@@ -165,7 +194,7 @@ play = function (id) {
   playTok(id);
 };
 
-/* ================= WIN PAR AD (Monetag / AdsGram baari-baari) ================= */
+/* ================= WIN PAR AD (Monetag / AdsGram / RichAds baari-baari) ================= */
 const endGameAds = endGame;
 endGame = function (won) {
   const w = live;
@@ -177,8 +206,10 @@ async function winAd() {
   adBusy = true;
   ST.winAd = (Number(ST.winAd) || 0) + 1; save();
   try {
-    if (ST.winAd % 2) { if (typeof show_12379360 === 'function') await show_12379360(); }   /* 1,3,5.. Monetag */
-    else await agShow(AG_WIN);                                                               /* 2,4,6.. AdsGram */
+    const k = ST.winAd % 3;
+    if (k === 1) { if (typeof show_12379360 === 'function') await show_12379360(); }   /* 1,4,7.. Monetag */
+    else if (k === 2) await agShow(AG_WIN);                                            /* 2,5,8.. AdsGram */
+    else if (!showRich('banner')) await agShow(AG_WIN);                                /* 3,6,9.. RichAds (na chale to AdsGram) */
   } catch (e) { console.warn('win ad', e); }
   adBusy = false;
 }
