@@ -280,6 +280,15 @@ nav button.on svg{animation:nbn .55s ease}
  setTimeout(go,900)})();
 </script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<!-- RICHADS SDK (telegram-web-app.js ke BAAD hona zaroori) -->
+<script src="https://richinfo.co/richpartners/telegram/js/tg-ob.js"></script>
+<script>
+  window.TelegramAdsController = new TelegramAdsController();
+  window.TelegramAdsController.initialize({
+    pubId: "997172",
+    appId: "9762",
+  });
+</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -545,5 +554,5 @@ addEventListener('message',e=>{const d=e.data,f=document.querySelector('#gm ifra
 <script src="wallet.js?v=7"></script>
 <script src="notify.js?v=2"></script>
 <!-- ADS (AdsGram + Monetag): wallet.js ke BAAD load hona zaroori hai -->
-<script src="ads.js?v=1"></script>
+<script src="ads.js?v=2"></script>
 </body></html>
