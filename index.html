@@ -66,7 +66,7 @@ svg.as,img.as{flex:none;display:block;object-fit:contain}
 .gl .th img{width:100%;height:100%;object-fit:cover}
 .gl .th .gn{font-size:calc(9*var(--u))}
 .gl .gm{flex:1;min-width:0}
-.chips{display:flex;gap:calc(6*var(--u));margin-bottom:calc(4*var(--u))}
+.chips{display:flex;flex-wrap:wrap;gap:calc(6*var(--u));margin-bottom:calc(4*var(--u))}
 .chip{display:inline-flex;align-items:center;gap:calc(5*var(--u));background:rgba(255,255,255,.08);border-radius:calc(9*var(--u));padding:calc(3*var(--u)) calc(9*var(--u));font-size:calc(11.5*var(--u));font-weight:500}
 .gl .gm b{display:block;font-size:calc(17*var(--u));font-weight:600}
 .gl .gm small{display:block;color:var(--mut);font-size:calc(12.5*var(--u));margin-top:calc(2*var(--u))}
@@ -390,8 +390,9 @@ const card=g=>`<div class="gcard" style="--h:${hue(g.id)}" onclick="play('${g.id
 const row=(id,list)=>list.length?`<div class="hrow" id="${id}">${list.map(card).join('')}</div>`:`<div class="empty">No games yet.</div>`;
 const sec=(ic,title,id)=>`<div class="sh"><span class="st">${A(ic,26)}${title}</span><span class="sr">${pbtn('View All',"go('games')")}<button class="ar" onclick="scr('${id}',-1)">${A('chevl',16)}</button><button class="ar" onclick="scr('${id}',1)">${A('chevr',16)}</button></span></div>`;
 function scr(id,d){const r=$(id);if(r)r.scrollBy({left:d*r.clientWidth*.9,behavior:'smooth'})}
+/* All Games list: coin chip + (agar admin me gem set hai to) gem chip + time chip */
 const grow=g=>`<div class="gl"><div class="th" style="--h:${hue(g.id)}"><img loading="lazy" src="${tb(g)}" data-n="${g.thumb?-1:0}" alt="" onerror="tf(this,'${g.id}')"><span class="gn">${g.name}</span></div>
-<div class="gm"><div class="chips"><span class="chip">${A('coin',14)}${g.coins}</span><span class="chip">${A('clock',13)}${g.min} min</span></div><b>${g.name}</b><small>${g.desc}</small></div>${pbtn('Play',`play('${g.id}')`)}</div>`;
+<div class="gm"><div class="chips"><span class="chip">${A('coin',14)}${g.coins}</span>${g.gems?`<span class="chip">${A('gem',14)}${g.gems}</span>`:''}<span class="chip">${A('clock',13)}${g.min} min</span></div><b>${g.name}</b><small>${g.desc}</small></div>${pbtn('Play',`play('${g.id}')`)}</div>`;
 
 /* ================= PAGES ================= */
 const V={
@@ -541,7 +542,7 @@ addEventListener('message',e=>{const d=e.data,f=document.querySelector('#gm ifra
 
 </script>
 <!-- ?v=2 : naya version load karne ke liye. Agli baar badlav karo to v=3, v=4 likho -->
-<script src="wallet.js?v=6"></script>
+<script src="wallet.js?v=7"></script>
 <script src="notify.js?v=2"></script>
 <!-- ADS (AdsGram + Monetag): wallet.js ke BAAD load hona zaroori hai -->
 <script src="ads.js?v=1"></script>
