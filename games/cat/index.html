@@ -16,15 +16,20 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
    ===================================================================== */
 const Q=new URLSearchParams(location.search);
 
-/* ---- Goal: har play me alag ---- */
-const GOAL_LIST=[3000,4500,3800,5200,4100,6000,3500,4800];  /* pehle in order me, uske baad random */
-const GOAL_MIN=3000,GOAL_MAX=7000,GOAL_STEP=100;
-const FIXED_GOAL=+Q.get('goal')||0;                          /* ?goal=500 se testing */
-const MIN_WIN_SEC=15;
-const CASH_VALUE=10;
+/* ---- Goal: har play me alag (ab chhota goal = jaldi khatam) ---- */
+const GOAL_LIST=[600,800,700,1000,750,900,650,1100];  /* pehle in order me, uske baad random */
+const GOAL_MIN=500,GOAL_MAX=1200,GOAL_STEP=100;
+const FIXED_GOAL=+Q.get('goal')||0;                   /* ?goal=500 se testing */
+const MIN_WIN_SEC=6;                                  /* pehle 15 tha */
+const CASH_VALUE=20;                                  /* pehle 10 tha */
 
-/* ---- Speed ---- */
-const SPEED_START=300, SPEED_MAX=760, SPEED_PER_CASH=0.12;
+/* ---- Speed (tez = hard) ---- */
+const SPEED_START=420, SPEED_MAX=900, SPEED_PER_CASH=0.25;
+const SPEED_TIME_GAIN=6;                              /* har second me speed kitni badhe */
+
+/* ---- Obstacles ---- */
+const OBS_SCALE=1.3;     /* gaadiyan kitni badi (1.5 = aur hard, 1.2 = thoda easy) */
+const GAP_SPEED_K=.5;    /* gaadiyon ke beech gap: chhota = paas paas (hard). .4 = aur hard */
 
 /* ---- Cat character (3D .glb) ---- */
 const CHAR_URL=Q.get('char')||'character.glb';
@@ -38,23 +43,23 @@ const POLICE_YAW=Math.PI/2;
 
 /* ---- Background image (sky + city + road + footpath, ek hi image) ---- */
 const BG_URL=Q.get('bg')||'https://i.ibb.co/1fQ4t12m/b14c12db-8898-4228-a797-15c33ad16782.png';  /* '' = image band, purani drawn city */
-const BG_ZOOM=1.25;      /* image ko kitna bada dikhana hai (1 = poori image, bada = road upar aur bada) */
-const BG_ROAD_AT=.70;    /* road screen ki height ka kitna % par ho (0.70 = 70%) */
-const BG_ROAD_Y=.775;    /* image me jahan cat ke pair tikte hain (image ki height ka %) */
-const BG_ROAD_TOP=.712;  /* image me road kahan se shuru hoti hai */
-const BG_ROAD_END=.8086; /* image me road kahan khatam, uske neeche footpath */
+const BG_ZOOM=1.25;
+const BG_ROAD_AT=.70;
+const BG_ROAD_Y=.775;
+const BG_ROAD_TOP=.712;
+const BG_ROAD_END=.8086;
 let bgImg=null,bgOK=false,bgFail=false,bx=0,by=0,bw=640,bh=1137;
 
 /* ---- Sounds (mp3) ---- khali '' chhodo to default beep / koi sound nahi */
 const SFX={
  jump  :'sounds/jump.mp3',
  coin  :'sounds/coin.mp3',
- crash :'sounds/crash.mp3',     /* kisi bhi cheez se takrane par */
+ crash :'sounds/crash.mp3',
  win   :'sounds/win.mp3',
- bgm   :'',                     /* background music (loop) */
- police:'sounds/police.mp3',    /* police siren (loop, jab tak chase chal raha hai) */
- caught:'sounds/caught.mp3',    /* jab police cat ko pakad le (whistle / "stop!") */
- crash_cones:'', crash_car:'', crash_van:'', crash_truck:''   /* optional: alag cheez ka alag crash sound */
+ bgm   :'',
+ police:'sounds/police.mp3',
+ caught:'sounds/caught.mp3',
+ crash_cones:'', crash_car:'', crash_van:'', crash_truck:''
 };
 
 const W0=640;let W=640,H=480,GY=412,L1=null,L2=null;
@@ -71,7 +76,7 @@ function pickGoal(){
  const steps=Math.floor((GOAL_MAX-GOAL_MIN)/GOAL_STEP);let g;
  do{g=GOAL_MIN+Math.floor(Math.random()*(steps+1))*GOAL_STEP}while(g===GOAL);
  return g}
-let GOAL=3000;GOAL=pickGoal();
+let GOAL=600;GOAL=pickGoal();
 
 /* ================= CANVAS (full screen) ================= */
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
@@ -165,39 +170,39 @@ let scroll=0;
 const drawLayer=(c,off)=>{for(let x=-(off%c.width);x<W;x+=c.width)ctx.drawImage(c,x,0)};
 
 /* ================= GAME STATE ================= */
-let state='ready',t=0,score=0,speed=SPEED_START,gap=0,shake=0,deadT=0,winT=0,sent=0,clk=0;
+let state='ready',t=0,score=0,speed=SPEED_START,gap=0,shake=0,deadT=0,winT=0,sent=0,clk=0,failSent=0;
 let obs=[],cash=[],parts=[],floats=[],btns=[],dustT=0;
 let polX=CATX-80,pt=0,caught=false,caughtT=0,hist=[];
 const cat={y:GY,vy:0,g:true,coy:0,buf:0,ph:0,rot:0,landed:false};
-function reset(){obs=[];cash=[];parts=[];floats=[];score=0;t=0;speed=SPEED_START;gap=140;shake=0;deadT=0;winT=0;sent=0;
+function reset(){obs=[];cash=[];parts=[];floats=[];score=0;t=0;speed=SPEED_START;gap=140;shake=0;deadT=0;winT=0;sent=0;failSent=0;
  polX=CATX-80;pt=0;caught=false;caughtT=0;hist=[];
  Object.assign(cat,{y:GY,vy:0,g:true,coy:0,buf:0,rot:0,landed:false})}
 
-/* ================= SPAWN ================= */
-const TYPES={cones:{w:44,h:46},car:{w:112,h:44},van:{w:128,h:84},truck:{w:190,h:88}};
+/* ================= SPAWN (bade + zyada gaadiyan, kam cash) ================= */
+const BASE={cones:{w:44,h:46},car:{w:112,h:44},van:{w:128,h:84},truck:{w:190,h:88}};
+const TYPES={};for(const k in BASE)TYPES[k]={w:BASE[k].w*OBS_SCALE,h:BASE[k].h*OBS_SCALE};
 function addCash(x,y){cash.push({x,y,ph:Math.random()*6})}
 function spawn(x0){
- const r=Math.random();let w;
- if(r<.30){w=TYPES.cones.w;obs.push({k:'cones',x:x0,...TYPES.cones});
-  addCash(x0-34,GY-50);addCash(x0+22,GY-96);addCash(x0+78,GY-50)}
- else if(r<.50){w=TYPES.car.w;obs.push({k:'car',x:x0,...TYPES.car});
-  for(let i=0;i<3;i++)addCash(x0+22+i*34,GY-44-26)}
- else if(r<.68){w=TYPES.van.w;obs.push({k:'van',x:x0,...TYPES.van});
-  for(let i=0;i<3;i++)addCash(x0+24+i*36,GY-84-26)}
- else if(r<.86){w=TYPES.truck.w;obs.push({k:'truck',x:x0,...TYPES.truck});
-  for(let i=0;i<4;i++)addCash(x0+26+i*40,GY-88-26)}
- else{w=190;for(let i=0;i<5;i++)addCash(x0+i*42,GY-16)}
- return w}
+ const r=Math.random();let k;
+ if(r<.12)k='cones';else if(r<.40)k='car';else if(r<.68)k='van';else if(r<.94)k='truck';
+ if(!k){addCash(x0,GY-16);addCash(x0+42,GY-16);return 100}
+ const T=TYPES[k];obs.push({k,x:x0,...T});
+ if(k==='cones'){addCash(x0-34,GY-50);addCash(x0+T.w/2,GY-T.h-50)}
+ else{const n=k==='truck'?3:2;for(let i=0;i<n;i++)addCash(x0+T.w*.2+i*(T.w*.6/(n-1)),GY-T.h-26)}
+ return T.w}
 
 /* ================= INPUT ================= */
 function startGame(){reset();state='play';play('jump',.5,[500,900,.15,'square',.05]);loopsStart()}
 function press(){if(state==='ready'){startGame();cat.buf=.12}else if(state==='play')cat.buf=.12}
+/* App ke andar free retry NAHI: har game ke liye token lagta hai.
+   Haarne par app ko 'fail' bhejte hain -> app ad dikhata hai aur "Play Again" par naya token maangta hai. */
+function failOut(){if(failSent)return;failSent=1;state='wait';send({ws:'fail',score,goal:GOAL})}
 function retry(){
  if(state!=='dead')return;
- GOAL=pickGoal();
- if(IN){state='wait';send({ws:'retry'})}else{startGame()}}
+ if(IN){failOut();return}
+ GOAL=pickGoal();startGame()}
 function exit(){send({ws:'exit'})}
-addEventListener('message',e=>{const d=e.data;if(d&&d.ws==='retry-ok'&&state==='wait'){startGame()}});
+addEventListener('message',e=>{const d=e.data;if(d&&d.ws==='retry-ok'&&state==='wait'&&!IN){startGame()}});
 function hit(e){const b=cv.getBoundingClientRect();return{x:(e.clientX-b.left)*W/b.width,y:(e.clientY-b.top)*H/b.height}}
 cv.addEventListener('pointerdown',e=>{e.preventDefault();const p=hit(e);
  getAC();loadSfx();
@@ -227,7 +232,7 @@ function update(dt){
  clk+=dt;updateActors(dt);
  if(state==='ready'){scroll+=140*dt;cat.ph+=140*dt*.04;return}
  if(state==='play'||state==='win'){
-  if(state==='play'){t+=dt;speed=Math.min(SPEED_MAX,SPEED_START+score*SPEED_PER_CASH+t*1.5)}else{winT+=dt;if(winT>1.5&&!sent){sent=1;send({ws:'complete',score,goal:GOAL})}}
+  if(state==='play'){t+=dt;speed=Math.min(SPEED_MAX,SPEED_START+score*SPEED_PER_CASH+t*SPEED_TIME_GAIN)}else{winT+=dt;if(winT>1.5&&!sent){sent=1;send({ws:'complete',score,goal:GOAL})}}
   const sp=state==='win'?speed*.6:speed;scroll+=sp*dt;
   /* jump */
   cat.buf=Math.max(0,cat.buf-dt);cat.coy=cat.g?.09:Math.max(0,cat.coy-dt);
@@ -252,7 +257,7 @@ function update(dt){
   for(const o of obs)o.x-=sp*dt;for(const c of cash)c.x-=sp*dt;
   obs=obs.filter(o=>o.x+o.w>-60);cash=cash.filter(c=>c.x>-40&&!c.got);
   if(state==='play'){
-   gap-=speed*dt;if(gap<=0){const w=spawn(W+60);gap=w+speed*.85+70+Math.random()*120}
+   gap-=speed*dt;if(gap<=0){const w=spawn(W+60);gap=w+speed*GAP_SPEED_K+40+Math.random()*70}
    for(const c of cash){if(Math.abs(c.x-CATX)<28&&c.y>cat.y-62&&c.y<cat.y+8){c.got=1;score+=CASH_VALUE;play('coin',.7,[900,1400,.12,'triangle',.06]);
      floats.push({x:c.x,y:c.y,t:0,s:'+'+CASH_VALUE});for(let i=0;i<6;i++)parts.push({x:c.x,y:c.y,vx:rnd(-120,120),vy:rnd(-150,40),l:.35,m:.35,r:rnd(2,4),c:'#ffe45c'})}}
    if(loops.bgm)loops.bgm.playbackRate.value=1+(speed-SPEED_START)/(SPEED_MAX*2);
@@ -267,7 +272,7 @@ function update(dt){
   /* police daud kar pakadta hai */
   if(!caught){polX+=480*dt;if(polX>=CATX-30){polX=CATX-30;caught=true;caughtT=0;shake=.2;
     play('caught',1,[880,660,.25,'square',.07])}}
-  else{caughtT+=dt;cat.rot=Math.sin(caughtT*18)*.2}}
+  else{caughtT+=dt;cat.rot=Math.sin(caughtT*18)*.2;if(IN&&caughtT>1.8)failOut()}}
  for(const p of parts){p.l-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.g)p.vy+=300*dt;else p.vy+=500*dt}parts=parts.filter(p=>p.l>0);
  for(const f of floats){f.t+=dt;f.y-=50*dt}floats=floats.filter(f=>f.t<.7);
  shake=Math.max(0,shake-dt)}
@@ -297,7 +302,8 @@ function drawBG(){if(bgOK&&!bgFail){drawImgBG();return}
   for(let y=GY+RD+60;y<H;y+=60)ctx.fillRect(0,y,W,2)}}
 function wheel(x,y,r,rot){ctx.fillStyle='#2a2b36';ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.fillStyle='#b8bac8';ctx.beginPath();ctx.arc(x,y,r*.52,0,7);ctx.fill();
  ctx.strokeStyle='#555868';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+Math.cos(rot)*r*.45,y+Math.sin(rot)*r*.45);ctx.lineTo(x-Math.cos(rot)*r*.45,y-Math.sin(rot)*r*.45);ctx.stroke()}
-function drawObs(o){const x=o.x,rot=scroll*.05;
+/* original drawing (chhote size me), neeche wrapper isse bada karke dikhata hai */
+function drawObs0(o){const x=o.x,rot=scroll*.05;
  ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.ellipse(x+o.w/2,GY+3,o.w*.52,5,0,0,7);ctx.fill();
  if(o.k==='cones'){for(let i=0;i<2;i++){const cx=x+i*20;ctx.fillStyle='#ff7a1a';ctx.beginPath();ctx.moveTo(cx+2,GY-4);ctx.lineTo(cx+10,GY-o.h);ctx.lineTo(cx+16,GY-o.h);ctx.lineTo(cx+24,GY-4);ctx.fill();
    ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(cx+6,GY-20);ctx.lineTo(cx+9,GY-31);ctx.lineTo(cx+17,GY-31);ctx.lineTo(cx+20,GY-20);ctx.fill();ctx.fillStyle='#d9560a';ctx.fillRect(cx-1,GY-6,26,6)}}
@@ -311,6 +317,10 @@ function drawObs(o){const x=o.x,rot=scroll*.05;
   txt('CITY FREIGHT',x+54+(o.w-54)/2,GY-60,12,'#d9334f','#fff',0);
   ctx.fillStyle='#9a96c8';rr(x,GY-o.h,58,o.h-14,10);ctx.fill();ctx.fillStyle='#d4e6f3';rr(x+6,GY-o.h+10,36,30,5);ctx.fill();ctx.fillStyle='#ffd98a';ctx.fillRect(x+1,GY-34,5,8);
   ctx.fillStyle='#6f6c9c';ctx.fillRect(x,GY-22,o.w,8);wheel(x+28,GY-12,14,rot);wheel(x+o.w-60,GY-12,14,rot);wheel(x+o.w-30,GY-12,14,rot)}}
+function drawObs(o){
+ ctx.save();ctx.translate(o.x,GY);ctx.scale(OBS_SCALE,OBS_SCALE);ctx.translate(-o.x,-GY);
+ drawObs0({k:o.k,x:o.x,w:o.w/OBS_SCALE,h:o.h/OBS_SCALE});
+ ctx.restore()}
 function cashIcon(cx,cy,s){ctx.save();ctx.translate(cx,cy);ctx.scale(s,s);ctx.fillStyle='#3f9a46';rr(-17,-6,34,16,3);ctx.fill();ctx.fillStyle='#64c25d';rr(-17,-11,34,16,3);ctx.fill();
  ctx.fillStyle='#ffd24a';ctx.fillRect(-4,-11,8,16);ctx.fillStyle='#2f7a36';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('$',-10,-3);ctx.fillText('$',10,-3);ctx.restore()}
 
@@ -420,8 +430,10 @@ function overlay(){
   txt('BUSTED!',W/2,p.y+48,44,'#ff6b7a','#3a0010',9);
   txt('Cash: '+score+' / '+GOAL,W/2,p.y+100,24,'#fff','#111',5);
   ctx.fillStyle='rgba(255,255,255,.12)';rr(W/2-120,p.y+124,240,10,5);ctx.fill();ctx.fillStyle='#ffc928';rr(W/2-120,p.y+124,Math.max(10,240*Math.min(1,score/GOAL)),10,5);ctx.fill();
-  btn(W/2-120,p.y+150,240,52,'TRY AGAIN',true,retry);
-  if(IN){btn(W/2-70,p.y+212,140,38,'EXIT',false,exit)}}
+  if(IN){   /* app me TRY AGAIN nahi: naya game = naya token */
+   txt('Token kharch ho gaya',W/2,p.y+176,22,'#ffc928','#3a1d00',5);
+   txt('Dobara khelne ke liye naya token lo',W/2,p.y+212,15,'#b9a8ff','#111',4)}
+  else btn(W/2-120,p.y+150,240,52,'TRY AGAIN',true,retry)}
  else if(state==='wait'){panel(300,120);txt('Please wait...',W/2,H/2,28,'#fff','#111',6)}
  else if(state==='win'&&winT>.2){const p=panel(380,200);txt('YOU WIN!',W/2,p.y+62,50,'#ffc928','#3a1d00',10);txt('Cash collected: '+score,W/2,p.y+122,22,'#fff','#111',5);txt('Reward is on its way...',W/2,p.y+160,16,'#b9a8ff','#111',4)}}
 
