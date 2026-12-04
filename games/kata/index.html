@@ -47,6 +47,23 @@ button:active{transform:translateY(2px) scale(.97)}
 #restart{margin-top:150px;width:290px;height:106px;font-size:50px;letter-spacing:1px}
 .bot{margin-top:auto;width:100%;display:flex;justify-content:space-between;padding:0 6px}
 .bot .sq{width:132px;height:100px;font-size:50px}
+/* chhoti screen (app ke andar) ke liye: sab kuch fit ho aur PLAY button upar dikhe */
+#play{flex:none;margin-bottom:24px}
+@media (max-height:720px){
+ .logo{zoom:.78;margin-top:0}
+ .stats{margin-top:6px;font-size:22px}
+ #mk{width:36px;height:72px;margin-top:6px}
+ #play{height:64px;font-size:36px}
+ .rib{margin-top:40px}
+ #restart{margin-top:80px;height:86px;font-size:42px}
+ .bot .sq{height:76px;font-size:38px}
+}
+@media (max-height:540px){
+ #mk{display:none}
+ .logo{zoom:.62}
+ .rib{margin-top:10px}
+ #restart{margin-top:50px}
+}
 </style></head><body>
 <canvas id="c"></canvas>
 
