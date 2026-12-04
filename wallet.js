@@ -400,9 +400,39 @@ function applyCfg(c) {
 /* ================= ASLI PAYOUT FEED (sirf admin ke Paid kiye hue) ================= */
 let payouts = [], payAt = 0;
 const clean = v => String(v).replace(/[<>&"']/g, '');
-const feedHtml = () => `<div class="wc"><h4>Recent Payouts</h4>${payouts.length
-  ? payouts.slice(0, 5).map(p => `<div class="ln"><span>${clean(p.name)}<small>${new Date(p.at).toLocaleDateString('en-IN')}</small></span><span class="st-paid">₹${Number(p.inr)} ✅</span></div>`).join('')
-  : '<small>No payouts yet</small>'}</div>`;
+/* Recent Payouts: cards side se aate rehte hain (ticker), neeche list nahi banti */
+document.head.insertAdjacentHTML('beforeend', `<style>
+.pw{overflow:hidden;padding-bottom:calc(14*var(--u))}
+.ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:calc(12*var(--u))}
+.ph h4{margin:0}
+.live{display:inline-flex;align-items:center;gap:calc(6*var(--u));font-size:calc(11*var(--u));font-weight:700;letter-spacing:.6px;color:#2be07d;background:rgba(43,224,125,.12);border:1px solid rgba(43,224,125,.35);padding:calc(3*var(--u)) calc(10*var(--u));border-radius:calc(12*var(--u))}
+.live i{width:calc(7*var(--u));height:calc(7*var(--u));border-radius:50%;background:#2be07d;animation:ldot 1.4s ease-in-out infinite}
+@keyframes ldot{0%{box-shadow:0 0 0 0 rgba(43,224,125,.7)}70%,100%{box-shadow:0 0 0 calc(7*var(--u)) rgba(43,224,125,0)}}
+.pt{overflow:hidden;margin:0 calc(-16*var(--u));-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
+.pk{display:flex;width:max-content;animation:pslide linear infinite;will-change:transform}
+.pk:active{animation-play-state:paused}
+@keyframes pslide{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.pc{flex:none;display:flex;align-items:center;gap:calc(10*var(--u));margin-right:calc(10*var(--u));padding:calc(9*var(--u)) calc(14*var(--u)) calc(9*var(--u)) calc(9*var(--u));border-radius:calc(16*var(--u));background:linear-gradient(135deg,rgba(255,255,255,.08),rgba(255,255,255,.03));border:1px solid #3a2f8f;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.pa{flex:none;width:calc(36*var(--u));height:calc(36*var(--u));border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:calc(15*var(--u));background:linear-gradient(160deg,#c66bff,#6b1fe0);box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.pm b{display:block;font-size:calc(13*var(--u));font-weight:600;white-space:nowrap}
+.pm small{font-size:calc(11*var(--u))}
+.pr{display:flex;align-items:center;gap:calc(5*var(--u));font-weight:800;font-size:calc(15*var(--u));color:#2be07d;white-space:nowrap}
+.pr i{font-style:normal;display:grid;place-items:center;width:calc(18*var(--u));height:calc(18*var(--u));border-radius:50%;background:#2be07d;color:#06240f;font-size:calc(11*var(--u));font-weight:900}
+@media (prefers-reduced-motion:reduce){.pk{animation:none}.pt{overflow-x:auto;-webkit-mask-image:none;mask-image:none}}
+</style>`);
+const payCard = p => {
+  const nm = clean(p.name || 'User');
+  return `<div class="pc"><span class="pa">${(nm.match(/[A-Za-z0-9]/) || ['U'])[0].toUpperCase()}</span><div class="pm"><b>${nm}</b><small>${new Date(p.at).toLocaleDateString('en-IN')}</small></div><span class="pr">₹${Number(p.inr)}<i>✓</i></span></div>`;
+};
+const feedHtml = () => {
+  if (!payouts.length) return `<div class="wc"><h4>Recent Payouts</h4><small>No payouts yet</small></div>`;
+  let half = payouts.slice(0, 10);
+  const src = half;
+  while (half.length < 6) half = half.concat(src);          /* kam payout ho to bhi track bhara rahe */
+  const cards = half.map(payCard).join('');
+  /* cards 2 baar: track -50% khisakta hai to loop bina jhatke ke chalta hai */
+  return `<div class="wc pw"><div class="ph"><h4>Recent Payouts</h4><span class="live"><i></i>LIVE</span></div><div class="pt"><div class="pk" style="animation-duration:${half.length * 3.5}s">${cards}${cards}</div></div></div>`;
+};
 async function loadPayouts() {
   if (!DB || Date.now() - payAt < 300000) return;     /* 5 min me ek baar */
   payAt = Date.now();
